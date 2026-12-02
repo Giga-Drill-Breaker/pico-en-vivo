@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · v0.1.1</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff;--nar:#ff9f43}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button.sel{outline:2px solid var(--acc)}
+button:disabled{opacity:.45}
+.grande{display:block;width:100%;font-size:20px;padding:16px;margin:10px 0}
+#chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#000;border-bottom:1px solid #15171c}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}
+.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.esp{border-color:#6b5520;color:var(--esp)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+.seg{display:flex;gap:8px}
+.seg button{flex:1}
+.modo{display:block;width:100%;text-align:left;margin:6px 0}
+.modo small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr;gap:6px;font-size:14px}
+.grid2 input[type=number]{width:64px;background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px;font-size:15px}
+.chk input{transform:scale(1.3);margin-right:6px}
+.big{font-size:24px;font-weight:800}
+.fc{display:flex;gap:12px;align-items:center}
+.fcnum{font-size:64px;font-weight:800;line-height:1;min-width:120px;text-align:center}
+.zona{font-size:20px;font-weight:700}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fase{font-size:13px;padding:3px 10px;border-radius:20px;border:1px solid #333}
+.fase.sub{color:var(--nar);border-color:#6b4a20}.fase.baj{color:var(--acc);border-color:#24456b}.fase.par{color:var(--esp);border-color:#6b5520}.fase.esp{color:var(--mut)}
+.reloj{font-size:54px;font-weight:800;letter-spacing:1px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}
+.kv b{color:var(--mut);font-weight:500}
+.equiv{margin-top:8px;font-size:15px}
+.panel{background:#0b0c10;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.tabla{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 3px;border-bottom:1px solid #1d2028;text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--mut);font-weight:500}
+.mas{color:var(--mal)}.menos{color:var(--ok)}
+svg#mapa{width:100%;height:300px;background:#07080b;border-radius:8px;display:block}
+.log{font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#6d7080;white-space:pre-wrap;max-height:110px;overflow:auto;margin-top:6px}
+pre#resumen{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:10px}
+#tenue{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:center;justify-content:center;color:#3a3d47;font-size:22px;text-align:center;padding:20px}
+#tenue[hidden]{display:none}
+#toast{position:fixed;left:10px;right:10px;bottom:10px;z-index:30;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;font-size:14px;display:none}
+.pie{margin:6px 2px 20px}
+body.sinRuta #chips, body.sinRuta main{display:none}
+#cargaRuta{max-width:520px;margin:0 auto;padding:14px 10px}
+#cargaRuta input[type=file]{display:block;width:100%;margin:12px 0;font-size:16px;color:var(--txt)}
+#errRuta{color:var(--mal);min-height:1.4em}
+#pieRuta button{min-height:36px;padding:6px 10px;font-size:13px}
+#pieRuta a{color:var(--acc)}
+</style>
+</head>
+<body class="sinRuta">
+<div id="cargaRuta" hidden>
+  <h1>Pico en vivo</h1>
+  <div class="sub">v0.1.1 · primera vez en este teléfono</div>
+  <div class="card">
+    <h2>Carga tu archivo de ruta</h2>
+    <div class="meta">Esta página no trae tus trillos. Elige <b>datos.json</b> en <b>MEGA › FORJA › PicoEnVivo › dev</b> (en el teléfono: <b>FORJA/PicoEnVivo/dev</b>). Queda guardado en este Chrome; no se envía a ningún lado.</div>
+    <input type="file" id="fRuta">
+    <div id="errRuta"></div>
+  </div>
+  <div class="meta"><a href="sensores.html" style="color:var(--acc)">Prueba de sensores</a></div>
+</div>
+<header id="chips">
+  <span class="chip" id="cGps">GPS —</span>
+  <span class="chip" id="cBanda">Banda —</span>
+  <span class="chip" id="cPant">Pantalla —</span>
+  <span class="chip" id="cBat">Batería —</span>
+</header>
+<main>
+
+<section id="pIni">
+  <h1>Pico en vivo</h1>
+  <div class="sub">v0.1.1 · Trillo Resolí · funciona sin internet</div>
+
+  <div class="card" id="cardReanudar" hidden>
+    <h2>Hay una sesión sin terminar</h2>
+    <div class="meta" id="txtReanudar"></div>
+    <div class="row"><button class="pri" id="bReanudar">Reanudar</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Meta del Pico</h2>
+    <div class="seg" id="segMeta"><button data-meta="11">11 h</button><button data-meta="13">13 h</button></div>
+    <div class="meta" style="margin-top:6px">Saliendo a las 7:00, las 11 h te dejan llegar al Tetero con luz.</div>
+  </div>
+
+  <div class="card">
+    <h2>Empiezas con</h2>
+    <div id="listaModos"></div>
+    <div class="meta">Puedes cambiar de modo durante la sesión.</div>
+  </div>
+
+  <div class="card">
+    <h2>Banda de pecho</h2>
+    <div class="meta">La H9 acepta una sola conexión Bluetooth; al Garmin le llega por ANT+ al mismo tiempo. Humedece los electrodos.</div>
+    <div class="row"><button id="bBanda">Conectar banda</button><span class="big" id="fcIni">— ppm</span></div>
+  </div>
+
+  <div class="card" id="hostAjustes">
+    <div id="ajustes">
+      <h2>Avisos de voz</h2>
+      <div class="grid2">
+        <label>Beber cada <input type="number" id="iBeber" min="5" max="90"> min</label>
+        <label>Comer cada <input type="number" id="iComer" min="10" max="120"> min</label>
+        <label>Techo de pulso al subir <input type="number" id="iTecho" min="110" max="190"> ppm</label>
+        <label>Recargar en el carro cada <input type="number" id="iRecarga" min="0" max="10"> vueltas (0 = sin aviso)</label>
+        <label>Bloque Arrepentimiento <input type="number" id="iBloque" min="1" max="30"> subidas</label>
+        <label class="chk"><input type="checkbox" id="iVoz">Voz encendida</label>
+      </div>
+      <div class="row"><button id="bProbarVoz">Probar voz</button><span class="meta" id="txtVoz"></span></div>
+    </div>
+  </div>
+
+  <button class="pri grande" id="bEmpezar">Empezar</button>
+  <div class="meta pie" id="pieRuta">Ruta: <span id="rutaInfo"></span> · <button id="bCambiarRuta">Cambiar archivo</button> · <a href="sensores.html">Prueba de sensores</a></div>
+  <div class="meta pie">Durante la sesión deja esta página abierta y la pantalla encendida (usa «Pantalla tenue» para gastar menos). Si el GPS falla, marca arriba y abajo con el botón grande.</div>
+</section>
+
+<section id="pVivo" hidden>
+  <div class="card fc">
+    <div class="fcnum" id="fcNum">—</div>
+    <div><div class="zona" id="fcZona">sin banda</div><div class="meta" id="fcFase"></div><div class="meta" id="fcRR"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="fila"><h2 id="tVuelta">—</h2><span class="fase esp" id="tFase">—</span></div>
+    <div class="reloj" id="tReloj">0:00</div>
+    <div class="meta" id="tMeta"></div>
+    <div class="meta" id="tRef"></div>
+  </div>
+
+  <button class="pri grande" id="bMarcar">Marcar</button>
+  <div class="row">
+    <button id="bParada">⏸ Parada</button>
+    <button id="bModo">Cambiar modo</button>
+    <button id="bExtra">+ Asfalto</button>
+  </div>
+  <div class="panel" id="panModo" hidden></div>
+  <div class="panel" id="panExtra" hidden></div>
+
+  <div class="card">
+    <div class="kv" id="kvTot"></div>
+    <div class="equiv" id="tEquiv"></div>
+  </div>
+
+  <div class="card">
+    <svg id="mapa" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="meta" id="tMapa"></div>
+  </div>
+
+  <div class="card"><h2>Vueltas</h2><div class="tabla" id="tablaV"><span class="meta">Todavía ninguna.</span></div></div>
+
+  <div class="row">
+    <button id="bAjustes">Ajustes</button>
+    <button id="bTenue">Pantalla tenue</button>
+    <button class="peligro" id="bTerminar">Terminar</button>
+  </div>
+  <div class="panel" id="panAjustes" hidden></div>
+  <div class="panel" id="panTerminar" hidden>¿Terminar la sesión?
+    <div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">Seguir</button></div>
+  </div>
+  <div class="log" id="log"></div>
+</section>
+
+<section id="pFin" hidden>
+  <h1>Resumen</h1>
+  <div class="row">
+    <button class="pri" id="bGuardar">Guardar archivo</button>
+    <button id="bCompartir">Compartir</button>
+    <button id="bCopiar">Copiar resumen</button>
+  </div>
+  <div class="meta" id="tGuardar" style="margin-top:6px">Guarda el archivo o compártelo con MEGA en FORJA › PicoEnVivo. Pega el resumen en el chat.</div>
+  <pre id="resumen"></pre>
+  <div class="card"><h2>Vueltas</h2><div class="tabla" id="tablaF"></div></div>
+  <div class="row"><button id="bNueva">Nueva sesión</button></div>
+  <div class="panel" id="panNueva" hidden>Esto borra del teléfono la sesión guardada. ¿Ya guardaste o compartiste el archivo?
+    <div class="row"><button class="peligro" id="bNuevaSi">Sí, borrar y empezar otra</button><button id="bNuevaNo">No</button></div>
+  </div>
+</section>
+</main>
+<div id="tenue" hidden></div>
+<div id="toast"></div>
+
+<script type="text/plain" id="principal">
+'use strict';
+/* ===== Datos: trillos de Resolí (tu Garmin, 21 nov 2026) y la ruta Ciénaga–Pico–Tetero (FORJA) ===== */
+const D = window.__D;
+
+const $ = s => document.querySelector(s);
+const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
+const KEY = 'pev_sesion_v01', KEYCFG = 'pev_cfg_v01';
+const MARGEN = 5;            /* min por vuelta: margen por la altura del Pico */
+const R_GATE = 25, R_ARM = 45, R_INF = 40, ACC_MAX = 35;
+const ZONAS = [[0,134,'Bajo Z2','#8a8f9c'],[134,149,'Z2','#3ecf8e'],[149,159,'Z3','#f5c04a'],[159,167,'Z4','#ff9f43'],[167,999,'Z5','#ff6b6b']];
+/* Puntas: 0 corto abajo · 1 corto arriba · 2 largo abajo · 3 largo arriba */
+const MODOS = {
+  A:  {n:'Los dos trillos', c:'Ambos', abajo:0, arriba:3, d:'Corto + 240 m de asfalto + largo, de ida y de regreso.'},
+  T2: {n:'Trillo largo', c:'Largo', abajo:2, arriba:3, d:'Solo el trillo largo, de ida y de regreso.'},
+  T1: {n:'Bloque Arrepentimiento', c:'Corto', abajo:0, arriba:1, d:'Subidas del trillo corto (22 %), como el Arrepentimiento.'}
+};
+const CFG_DEF = {meta:11, modo:'A', beber:15, comer:30, techo:150, z5:167, recarga:2, bloque:8, voz:true};
+
+/* ===== utilidades ===== */
+function hav(a,b,c,d){ const r=6371000,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=p2-p1,dl=(d-b)*Math.PI/180;
+  const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2; return 2*r*Math.asin(Math.sqrt(h)); }
+const pad = n => String(n).padStart(2,'0');
+function mmss(s){ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; return h? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
+function mseg(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+pad(s%60); }
+function hora(t){ const d=new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fecha(t){ const d=new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function hablarDur(s){ s=Math.round(s); const m=Math.floor(s/60), x=s%60;
+  if (m>=60){ const h=Math.floor(m/60), r=m%60; return h+(h===1?' hora':' horas')+(r? ' '+r+' minutos':''); }
+  if (m>=10) return m+' minutos';
+  const pm = m ? m+(m===1?' minuto':' minutos') : '';
+  const px = x ? x+' segundos' : '';
+  return [pm,px].filter(Boolean).join(' ') || '0 segundos'; }
+const fmtN = n => Math.round(n).toLocaleString('es-DO');
+function zonaDe(hr){ return ZONAS.find(z => hr>=z[0] && hr<z[1]) || ZONAS[0]; }
+function escH(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+let logL = [];
+function log(t){ logL.push(hora(ahora())+' '+t); logL = logL.slice(-60); const el=$('#log'); if (el) el.textContent = logL.slice(-12).join('\n'); }
+let toastT = null;
+function toast(t){ const el=$('#toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none', 4000); }
+
+/* ===== metas ===== */
+function kmELap(m){ const M=MODOS[m]; let d=0,u=0; for (let k=Math.min(M.abajo,M.arriba); k<Math.max(M.abajo,M.arriba); k++){ d+=D.SEG[k].d*2; u+=D.SEG[k].up+D.SEG[k].dn; } return d/1000+u/100; }
+function lapUp(m){ const M=MODOS[m]; let u=0; for (let k=M.abajo; k<M.arriba; k++) u+=D.SEG[k].up+D.SEG[k].dn; return u; }
+function metaVueltaMin(m, meta){ return kmELap(m)*meta*60/D.PICO.kmE - MARGEN; }
+function metaSubidaT1Min(meta){ const v = D.PICO.arrUp / D.PICO.arrT[String(meta)]; return D.SEG[0].up / v; }
+
+/* ===== configuración ===== */
+let cfg = Object.assign({}, CFG_DEF);
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEYCFG) || '{}')); } catch(e) {}
+function guardarCfg(){ try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} }
+function pintarAjustes(){
+  $('#iBeber').value = cfg.beber; $('#iComer').value = cfg.comer; $('#iTecho').value = cfg.techo;
+  $('#iRecarga').value = cfg.recarga; $('#iBloque').value = cfg.bloque; $('#iVoz').checked = !!cfg.voz;
+  document.querySelectorAll('#segMeta button, #segMeta2 button').forEach(b => b.classList.toggle('sel', +b.dataset.meta === cfg.meta));
+  $('#listaModos').innerHTML = Object.entries(MODOS).map(([k,M]) => {
+    const meta = k==='T1' ? 'Meta por subida: '+mseg(metaSubidaT1Min(cfg.meta)*60)+' · '+cfg.bloque+' subidas = +'+(D.SEG[0].up*cfg.bloque)+' m'
+                          : 'Meta por vuelta: '+mseg(metaVueltaMin(k,cfg.meta)*60)+' · +'+lapUp(k)+' m por vuelta';
+    return '<button class="modo'+(cfg.modo===k?' sel':'')+'" data-modo="'+k+'"><b>'+M.n+'</b><small>'+M.d+'</small><small>'+meta+' (meta '+cfg.meta+' h)</small></button>'; }).join('');
+  document.querySelectorAll('#listaModos button').forEach(b => b.onclick = () => { cfg.modo = b.dataset.modo; guardarCfg(); pintarAjustes(); });
+}
+function leerAjustes(){
+  const n = (id, lo, hi, def) => { const v = Math.round(+$(id).value); return isFinite(v) && v>=lo && v<=hi ? v : def; };
+  cfg.beber = n('#iBeber',5,90,cfg.beber); cfg.comer = n('#iComer',10,120,cfg.comer); cfg.techo = n('#iTecho',110,190,cfg.techo);
+  cfg.recarga = n('#iRecarga',0,10,cfg.recarga); cfg.bloque = n('#iBloque',1,30,cfg.bloque); cfg.voz = $('#iVoz').checked;
+  guardarCfg();
+  if (S && !S.fin) {
+    const t = ahora(), viejo = S.cfg;
+    S.cfg = Object.assign({}, S.cfg, {beber:cfg.beber, comer:cfg.comer, techo:cfg.techo, recarga:cfg.recarga, bloque:cfg.bloque, voz:cfg.voz, meta:cfg.meta});
+    if (viejo.beber !== cfg.beber) S.prox.beber = t + cfg.beber*60000;
+    if (viejo.comer !== cfg.comer) S.prox.comer = t + cfg.comer*60000;
+    guardarLocal(); pintar();
+  }
+}
+['#iBeber','#iComer','#iTecho','#iRecarga','#iBloque','#iVoz'].forEach(id => $(id).addEventListener('change', () => { leerAjustes(); pintarAjustes(); }));
+document.querySelectorAll('#segMeta button').forEach(b => b.onclick = () => { cfg.meta = +b.dataset.meta; guardarCfg(); if (S && !S.fin) { S.cfg.meta = cfg.meta; guardarLocal(); pintar(); } pintarAjustes(); });
+
+/* ===== voz ===== */
+let voz = null;
+function elegirVoz(){ if (!window.speechSynthesis) return; const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  voz = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang) && v.localService) || vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang)) || vs.find(v => v.localService) || vs[0] || null;
+  $('#txtVoz').textContent = voz ? voz.name + (voz.localService ? ' · sin internet' : ' · usa internet') : (vs.length ? '' : 'sin voces en español detectadas'); }
+if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function decir(texto){
+  if (S) { S.avisos.push([ts(ahora()), texto]); }
+  log('🔊 ' + texto); toast(texto);
+  const c = S ? S.cfg : cfg;
+  if (!c.voz) return;
+  try { navigator.vibrate && navigator.vibrate([160,80,160]); } catch(e) {}
+  if (!window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; u.rate = 1; speechSynthesis.speak(u); } catch(e) { log('Voz: ' + e.message); }
+}
+$('#bProbarVoz').onclick = () => { elegirVoz(); const c = cfg.voz; cfg.voz = true; const s = S; S = null; decir('Prueba de voz. Toca beber agua.'); S = s; cfg.voz = c; };
+
+/* ===== sesión ===== */
+let S = null;
+function ts(t){ return S ? Math.round((t - S.inicio)/100)/10 : 0; }
+function tAbs(x){ return S.inicio + x*1000; }
+function nuevaSesion(){ const t = ahora();
+  return {app:'pico-en-vivo', v:'0.1', tipo:'trillo-resoli', id:'s'+t, inicio:t, fin:null, cfg:Object.assign({}, cfg),
+    pases:[], trav:[], vueltas:[], V:{modo:cfg.modo, ancla:null, tAncla:null, opuesto:false, tOpuesto:null},
+    paradas:[], paradaAbierta:null, extras:[], track:[], hr:[], rr:[], avisos:[], modos:[{modo:cfg.modo, t}],
+    prox:{beber:t+cfg.beber*60000, comer:t+cfg.comer*60000},
+    diag:{gps:{fixes:0, maxGapS:0, errores:0}, oculto:[], bat:[], banda:{}, voz: voz ? voz.name+' ('+voz.lang+')' : null, ua:navigator.userAgent, protocolo:location.protocol}};
+}
+let ultGuardado = 0;
+function guardarLocal(){ if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); ultGuardado = ahora(); } catch(e) { log('No pude guardar en el teléfono: ' + e.message); } }
+function cargarLocal(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.app === 'pico-en-vivo' ? s : null; } catch(e) { return null; } }
+
+/* ===== totales y equivalencia ===== */
+function totales(){ let d=0,u=0,n=0; for (const x of S.trav){ d+=x.d; u+=x.up; n+=x.dn; } for (const e of S.extras){ d+=e.d; u+=e.up; n+=e.dn; } return {d, up:u, dn:n}; }
+function equiv(up){ let a=null, b=null; for (const c of D.CP){ if (c.up <= up) a = c; else { b = c; break; } }
+  return {a, b, falta: b ? b.up - up : 0}; }
+function textoEquiv(up){ const e = equiv(up);
+  if (!e.a) return 'Equivale a: todavía antes de Los Tablones · faltan ' + fmtN(e.falta) + ' m para Los Tablones (+' + D.CP[0].up + ')';
+  if (!e.b) return 'Equivale a: el Pico completo hasta el Tetero (+' + fmtN(D.PICO.up) + ')';
+  return 'Equivale a: La Ciénaga → <b>' + escH(e.a.n) + '</b> (+' + fmtN(e.a.up) + ') · faltan ' + fmtN(e.falta) + ' m para ' + escH(e.b.n); }
+function paradaEn(t0, t1){ let s = 0; const ps = S.paradas.slice(); if (S.paradaAbierta) ps.push({t0:S.paradaAbierta, t1:ahora()});
+  for (const p of ps){ const a = Math.max(t0, p.t0), b = Math.min(t1, p.t1); if (b > a) s += b - a; } return s/1000; }
+function statsFC(t0, t1){ const a = ts(t0), b = ts(t1); let sw=0, sum=0, mx=0, sobre=0, z5=0;
+  const H = S.hr; for (let i=0; i<H.length; i++){ const x = H[i]; if (x[0] < a || x[0] > b) continue;
+    const nx = H[i+1]; const dt = nx ? Math.min(5, Math.max(0, nx[0]-x[0])) : 1;
+    sw += dt; sum += x[1]*dt; if (x[1] > mx) mx = x[1]; if (x[1] > S.cfg.techo) sobre += dt; if (x[1] >= S.cfg.z5) z5 += dt; }
+  return sw ? {avg:Math.round(sum/sw), max:mx, sobre:Math.round(sobre), z5:Math.round(z5)} : null; }
+
+/* ===== pasos por las puntas de los trillos ===== */
+const armado = [true,true,true,true];
+function crearTrav(i, j, t0, t1){ let d=0,u=0,n=0; const sube = j > i; const nombres = [];
+  for (let k=Math.min(i,j); k<Math.max(i,j); k++){ const s = D.SEG[k]; d += s.d; if (sube){ u += s.up; n += s.dn; } else { u += s.dn; n += s.up; } nombres.push(s.n); }
+  return {de:i, a:j, sube, t0, t1, d, up:u, dn:n, n:nombres.join(' + '), fc:statsFC(t0,t1), par:paradaEn(t0,t1)}; }
+function inferir(prev, g, t){ const out = []; const a = ts(prev.t), b = ts(t);
+  for (let c=0; c<4; c++){ if (c === prev.g || c === g) continue; let best = 1e9, bt = null;
+    for (const p of S.track){ if (p[0] <= a || p[0] >= b) continue; const d = hav(p[1],p[2],D.G[c][0],D.G[c][1]); if (d < best){ best = d; bt = p[0]; } }
+    if (best <= R_INF) out.push({g:c, t:tAbs(bt)}); }
+  return out.sort((x,y) => x.t - y.t); }
+function registrarPase(g, t, src){
+  if (!S || S.fin) return false;
+  const prev = S.pases[S.pases.length-1];
+  if (prev && prev.g === g && t - prev.t < 90000) return false;
+  if (prev && src !== 'inferida') for (const p of inferir(prev, g, t)) procesarPase(p.g, p.t, 'inferida');
+  procesarPase(g, t, src); armado[g] = false;
+  guardarLocal(); pintar(); return true;
+}
+function procesarPase(g, t, src){
+  const prev = S.pases[S.pases.length-1];
+  S.pases.push({g, t, src}); log('Punta: ' + D.GN[g] + ' (' + src + ')');
+  if (prev && prev.g !== g){ const antes = totales().up; const tr = crearTrav(prev.g, g, prev.t, t); S.trav.push(tr); hitoEquiv(antes, totales().up); }
+  actualizarVuelta(g, t);
+}
+function hitoEquiv(antes, despues){ let ult = null; for (const c of D.CP) if (c.up > antes && c.up <= despues) ult = c;
+  if (ult) decir('Desnivel acumulado: ya llevas lo de La Ciénaga a ' + ult.n + '.'); }
+function opuesto(M, g){ return g === M.abajo ? M.arriba : M.abajo; }
+function faseActual(){ const V = S.V, M = MODOS[V.modo];
+  if (S.paradaAbierta) return {txt:'Parada', cls:'par', sube:null};
+  if (V.ancla == null) return {txt:'Ve a una punta', cls:'esp', sube:null};
+  const desde = V.opuesto ? opuesto(M, V.ancla) : V.ancla; const sube = desde === M.abajo;
+  return {txt: sube ? 'Subiendo' : 'Bajando', cls: sube ? 'sub' : 'baj', sube}; }
+function siguientePunta(){ const V = S.V, M = MODOS[V.modo]; if (V.ancla == null) return M.abajo; return V.opuesto ? V.ancla : opuesto(M, V.ancla); }
+function vueltasDe(m){ return S.vueltas.filter(v => v.modo === m); }
+function actualizarVuelta(g, t){
+  const V = S.V, M = MODOS[V.modo];
+  if (g !== M.abajo && g !== M.arriba) return;
+  if (V.ancla == null){ V.ancla = g; V.tAncla = t; V.opuesto = false; V.tOpuesto = null;
+    const n = vueltasDe(V.modo).length + 1;
+    decir(V.modo === 'T1' ? 'Empieza la subida ' + n + ' del bloque.' : 'Empieza la vuelta ' + n + '.'); return; }
+  if (g !== V.ancla && !V.opuesto){ V.opuesto = true; V.tOpuesto = t; anunciarMitad(t); return; }
+  if (g === V.ancla && V.opuesto){ cerrarVuelta(t); return; }
+}
+function anunciarMitad(t){
+  const V = S.V, M = MODOS[V.modo], dur = (t - V.tAncla)/1000, subio = V.ancla === M.abajo;
+  const fc = statsFC(V.tAncla, t);
+  if (V.modo === 'T1'){
+    if (subio){ const meta = metaSubidaT1Min(S.cfg.meta)*60, n = vueltasDe('T1').length + 1;
+      decir('Subida ' + n + ': ' + hablarDur(dur) + '. Meta ' + hablarDur(meta) + '.' + (fc ? ' Pulso medio ' + fc.avg + '.' : '')); }
+    return; }
+  if (subio){
+    let txt = 'Arriba. Subida en ' + hablarDur(dur) + '.';
+    const v1 = vueltasDe(V.modo)[0];
+    if (v1 && v1.sub){ const dif = Math.round((dur - v1.sub)/60); if (Math.abs(dif) >= 1) txt += ' ' + Math.abs(dif) + (Math.abs(dif)===1?' minuto ':' minutos ') + (dif > 0 ? 'más' : 'menos') + ' que la vuelta 1.'; else txt += ' Igual que la vuelta 1.'; }
+    if (fc) txt += ' Pulso medio ' + fc.avg + '.';
+    decir(txt);
+  } else decir('Abajo. Bajada en ' + hablarDur(dur) + '.');
+}
+function cerrarVuelta(t){
+  const V = S.V, M = MODOS[V.modo], subio = V.ancla === M.abajo;
+  const sub = subio ? (V.tOpuesto - V.tAncla)/1000 : (t - V.tOpuesto)/1000;
+  const baj = subio ? (t - V.tOpuesto)/1000 : (V.tOpuesto - V.tAncla)/1000;
+  const wSub = subio ? [V.tAncla, V.tOpuesto] : [V.tOpuesto, t], wBaj = subio ? [V.tOpuesto, t] : [V.tAncla, V.tOpuesto];
+  let d=0,u=0,n=0; for (const x of S.trav){ if (x.t0 >= V.tAncla - 1 && x.t1 <= t + 1){ d+=x.d; u+=x.up; n+=x.dn; } }
+  const total = (t - V.tAncla)/1000;
+  const meta = V.modo === 'T1' ? metaSubidaT1Min(S.cfg.meta) : metaVueltaMin(V.modo, S.cfg.meta);
+  const num = vueltasDe(V.modo).length + 1;
+  const vu = {modo:V.modo, n:num, t0:V.tAncla, tMid:V.tOpuesto, t1:t, sub, baj, total, par:paradaEn(V.tAncla, t), meta, metaH:S.cfg.meta,
+    fcSub:statsFC(wSub[0], wSub[1]), fcBaj:statsFC(wBaj[0], wBaj[1]), d, up:u, dn:n};
+  S.vueltas.push(vu);
+  if (V.modo === 'T1'){
+    if (num === S.cfg.bloque) decir('Bloque Arrepentimiento completo: ' + num + ' subidas, más ' + fmtN(D.SEG[0].up*num) + ' metros.');
+    else decir('Van ' + num + ' de ' + S.cfg.bloque + '.');
+  } else {
+    const dif = total/60 - meta;
+    const dt = Math.abs(dif) < 0.5 ? 'justo en la meta' : Math.round(Math.abs(dif)) + (Math.round(Math.abs(dif))===1?' minuto ':' minutos ') + (dif > 0 ? 'sobre' : 'bajo') + ' la meta';
+    let txt = 'Vuelta ' + num + ' completa: ' + hablarDur(total) + ', ' + dt + ' de ' + S.cfg.meta + ' horas.';
+    const nLap = S.vueltas.filter(x => x.modo !== 'T1').length;
+    if (S.cfg.recarga > 0 && nLap % S.cfg.recarga === 0) txt += ' Toca recargar en el carro.';
+    decir(txt);
+  }
+  V.tAncla = t; V.opuesto = false; V.tOpuesto = null;
+}
+function cambiarModo(m){
+  if (!S || S.fin || S.V.modo === m) return;
+  const t = ahora(), M = MODOS[m], ult = S.pases[S.pases.length-1];
+  S.V = {modo:m, ancla:null, tAncla:null, opuesto:false, tOpuesto:null}; S.modos.push({modo:m, t});
+  if (ult && (ult.g === M.abajo || ult.g === M.arriba) && t - ult.t < 180000){ S.V.ancla = ult.g; S.V.tAncla = t; }
+  decir('Modo ' + M.n + '.' + (S.V.ancla == null ? ' Empieza en ' + D.GN[M.abajo] + '.' : ' Empieza ahora.'));
+  guardarLocal(); pintar();
+}
+
+/* ===== GPS ===== */
+let gpsId = null, ultFix = null, avisadoSinGps = false;
+function onFix(lat, lon, acc, alt, t){
+  if (ultFix && S && !S.fin){ const gap = (t - ultFix.t)/1000; if (gap > S.diag.gps.maxGapS) S.diag.gps.maxGapS = Math.round(gap); }
+  ultFix = {lat, lon, acc, t}; avisadoSinGps = false;
+  pintarChipGps();
+  if (!S || S.fin) return;
+  S.diag.gps.fixes++;
+  const L = S.track[S.track.length-1];
+  if (!L || hav(L[1],L[2],lat,lon) >= 5 || ts(t) - L[0] >= 15) S.track.push([ts(t), Math.round(lat*1e5)/1e5, Math.round(lon*1e5)/1e5, Math.round(acc)]);
+  if (acc <= ACC_MAX){
+    for (let g=0; g<4; g++){ const d = hav(lat, lon, D.G[g][0], D.G[g][1]);
+      if (d > R_ARM) armado[g] = true;
+      else if (d <= R_GATE && armado[g]){ armado[g] = false; registrarPase(g, t, 'gps'); } }
+  }
+  pintarPos();
+}
+function iniciarGps(){
+  if (!navigator.geolocation){ log('Este navegador no da GPS'); return; }
+  if (gpsId != null) return;
+  gpsId = navigator.geolocation.watchPosition(p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.coords.altitude, ahora()),
+    e => { if (S) S.diag.gps.errores++; log('GPS error ' + e.code + ': ' + e.message); if (e.code === 1) toast('Sin permiso de ubicación: marca las puntas con el botón.'); pintarChipGps(); },
+    {enableHighAccuracy:true, maximumAge:0, timeout:30000});
+}
+function pararGps(){ if (gpsId != null) navigator.geolocation.clearWatch(gpsId); gpsId = null; }
+function pintarChipGps(){ const el = $('#cGps');
+  if (!ultFix){ el.className = 'chip'; el.textContent = gpsId != null ? 'GPS buscando…' : 'GPS —'; return; }
+  const viejo = ahora() - ultFix.t > 30000;
+  el.className = 'chip ' + (viejo ? 'mal' : ultFix.acc <= 15 ? 'ok' : ultFix.acc <= ACC_MAX ? 'esp' : 'mal');
+  el.textContent = viejo ? 'GPS sin señal' : 'GPS ±' + Math.round(ultFix.acc) + ' m'; }
+
+/* ===== banda ===== */
+let dev = null, chr = null, ultimaFC = null, rrPrev = null, rrN = 0, rrArt = 0, desconexiones = 0, bandaManualOff = false, bateriaBanda = null;
+function onHRData(hr, rrs, t){
+  ultimaFC = {hr, t};
+  if (S && !S.fin){ S.hr.push([ts(t), hr]); if (rrs.length) S.rr.push([ts(t)].concat(rrs)); }
+  for (const r of rrs){ if (rrPrev && Math.abs(r - rrPrev)/rrPrev > 0.2) rrArt++; rrN++; rrPrev = r; }
+  pintarFC();
+}
+function onHRchar(ev){ const dv = ev.target.value; const fl = dv.getUint8(0); let i = 1;
+  const hr = (fl & 1) ? dv.getUint16(i, true) : dv.getUint8(i); i += (fl & 1) ? 2 : 1;
+  if (fl & 0x08) i += 2;
+  const rrs = []; if (fl & 0x10){ while (i + 1 < dv.byteLength){ rrs.push(Math.round(dv.getUint16(i, true)/1024*1000)); i += 2; } }
+  onHRData(hr, rrs, ahora()); }
+async function enlazarBanda(){ const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService('heart_rate');
+  chr = await svc.getCharacteristic('heart_rate_measurement'); chr.addEventListener('characteristicvaluechanged', onHRchar); await chr.startNotifications();
+  try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); bateriaBanda = (await b.readValue()).getUint8(0); } catch(e) {}
+  log('Banda conectada: ' + (dev.name || '?')); pintarChipBanda(); }
+async function conectarBanda(){
+  if (!navigator.bluetooth){ toast('Este navegador no tiene Bluetooth web.'); return; }
+  try { dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    bandaManualOff = false;
+    dev.addEventListener('gattserverdisconnected', async () => { desconexiones++; log('Banda desconectada'); pintarChipBanda();
+      if (bandaManualOff) return; if (S && !S.fin) decir('Se desconectó la banda. Reconectando.');
+      for (let n=1; n<=5; n++){ try { await new Promise(r => setTimeout(r, 2000)); await enlazarBanda(); if (S && !S.fin) decir('Banda conectada otra vez.'); return; } catch(e){ log('Reintento ' + n + ': ' + e.message); } }
+      if (S && !S.fin) decir('No pude reconectar la banda. Toca Conectar banda en Ajustes.'); });
+    await enlazarBanda();
+  } catch(e){ if (e.name !== 'NotFoundError') toast('Banda: ' + e.message); log('Banda: ' + e.name + ' ' + e.message); }
+}
+$('#bBanda').onclick = conectarBanda;
+function pintarChipBanda(){ const el = $('#cBanda'); const on = dev && dev.gatt && dev.gatt.connected;
+  el.className = 'chip ' + (on ? 'ok' : dev ? 'mal' : ''); el.textContent = on ? 'Banda ' + (bateriaBanda != null ? bateriaBanda + ' %' : '✓') : dev ? 'Banda desconectada' : 'Banda —'; }
+function pintarFC(){
+  const fresco = ultimaFC && ahora() - ultimaFC.t < 5000;
+  $('#fcIni').textContent = fresco ? ultimaFC.hr + ' ppm' : '— ppm';
+  if (!S) return;
+  const el = $('#fcNum'), z = fresco ? zonaDe(ultimaFC.hr) : null;
+  el.textContent = fresco ? ultimaFC.hr : '—'; el.style.color = z ? z[3] : '#666';
+  $('#fcZona').textContent = z ? z[2] + (ultimaFC.hr > S.cfg.techo ? ' · sobre ' + S.cfg.techo : '') : (dev ? 'sin datos' : 'sin banda');
+  $('#fcZona').style.color = z ? z[3] : '';
+  $('#fcRR').textContent = rrN ? 'RR ' + fmtN(rrN) + ' · ' + (Math.round(1000*rrArt/Math.max(1,rrN-1))/10) + ' % sospechosos' : '';
+}
+
+/* ===== pantalla, batería, fondo ===== */
+let wl = null;
+async function pedirWake(){ if (!navigator.wakeLock) { $('#cPant').textContent = 'Pantalla: sin API'; return; }
+  try { wl = await navigator.wakeLock.request('screen'); $('#cPant').className = 'chip ok'; $('#cPant').textContent = 'Pantalla fija';
+    wl.addEventListener('release', () => { $('#cPant').className = 'chip esp'; $('#cPant').textContent = 'Pantalla libre'; }); }
+  catch(e){ $('#cPant').className = 'chip mal'; $('#cPant').textContent = 'Pantalla: ' + e.name; } }
+function soltarWake(){ try { wl && wl.release(); } catch(e) {} wl = null; }
+let bat = null;
+if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; pintarBat(); b.addEventListener('levelchange', pintarBat); b.addEventListener('chargingchange', pintarBat); }).catch(() => {});
+function pintarBat(){ if (!bat) return; const p = Math.round(bat.level*100); const el = $('#cBat'); el.textContent = 'Batería ' + p + ' %' + (bat.charging ? ' ⚡' : ''); el.className = 'chip ' + (p > 40 ? 'ok' : p > 20 ? 'esp' : 'mal'); }
+function muestraBat(){ if (bat && S) S.diag.bat.push([ts(ahora()), Math.round(bat.level*100), bat.charging ? 1 : 0]); }
+let ocultoDesde = null;
+document.addEventListener('visibilitychange', () => { const t = ahora();
+  if (document.hidden){ ocultoDesde = t; }
+  else { if (ocultoDesde && S && !S.fin){ const dur = Math.round((t - ocultoDesde)/1000); if (dur >= 5) S.diag.oculto.push([ts(ocultoDesde), dur]); log('Pantalla apagada ' + dur + ' s'); }
+    ocultoDesde = null; if (S && !S.fin) pedirWake(); } });
+
+/* ===== reloj de la sesión ===== */
+let z5acc = 0, techoAcc = 0, ultZ5 = 0, ultTecho = 0, ultTick = 0, ultBat = 0;
+function tick(){
+  const t = ahora(); const dt = ultTick ? Math.min(5, (t - ultTick)/1000) : 1; ultTick = t;
+  pintarChipGps(); pintarFC(); pintarChipBanda();
+  if (!S || S.fin) return;
+  if (t >= S.prox.beber){ decir('Toca beber.'); S.prox.beber = Math.max(S.prox.beber + S.cfg.beber*60000, t + 60000); }
+  if (t >= S.prox.comer){ decir('Toca comer algo.'); S.prox.comer = Math.max(S.prox.comer + S.cfg.comer*60000, t + 60000); }
+  const fresco = ultimaFC && t - ultimaFC.t < 5000, f = faseActual();
+  if (fresco && !S.paradaAbierta){
+    if (ultimaFC.hr >= S.cfg.z5) z5acc += dt; else z5acc = 0;
+    if (ultimaFC.hr > S.cfg.techo && f.sube) techoAcc += dt; else techoAcc = 0;
+    if (z5acc >= 20 && t - ultZ5 > 180000){ decir('Pulso en zona 5. Baja el paso.'); ultZ5 = t; }
+    else if (techoAcc >= 60 && t - ultTecho > 300000 && ultimaFC.hr < S.cfg.z5){ decir('Pulso sobre ' + S.cfg.techo + '. Pasos más cortos.'); ultTecho = t; }
+  } else { z5acc = 0; techoAcc = 0; }
+  if (gpsId != null && ultFix && t - ultFix.t > 60000 && !avisadoSinGps){ avisadoSinGps = true; decir('Sin señal de GPS. Marca arriba y abajo con el botón.'); }
+  if (t - ultBat > 600000){ ultBat = t; muestraBat(); }
+  if (t - ultGuardado > 15000) guardarLocal();
+  pintarTiempos();
+}
+setInterval(tick, 1000);
+
+/* ===== pintar ===== */
+function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0,0); }
+function pintar(){
+  if (!S) return;
+  const V = S.V, M = MODOS[V.modo], f = faseActual();
+  const nSig = vueltasDe(V.modo).length + 1;
+  $('#tVuelta').textContent = V.modo === 'T1' ? 'Subida ' + nSig + ' de ' + S.cfg.bloque + ' · Corto' : 'Vuelta ' + nSig + ' · ' + M.n;
+  const fe = $('#tFase'); fe.textContent = f.txt; fe.className = 'fase ' + f.cls;
+  const sig = siguientePunta();
+  $('#bMarcar').textContent = V.ancla == null ? 'Marcar inicio: ' + D.GN[sig] : 'Marcar llegada: ' + D.GN[sig];
+  $('#bParada').textContent = S.paradaAbierta ? '▶ Seguir' : '⏸ Parada';
+  const v1 = vueltasDe(V.modo)[0];
+  $('#tRef').textContent = v1 ? (V.modo === 'T1' ? 'Subida 1: ' + mseg(v1.sub) : 'Vuelta 1: subida ' + mseg(v1.sub) + ' · total ' + mseg(v1.total)) : '';
+  pintarTotales(); pintarTabla('#tablaV'); pintarTiempos(); pintarPos();
+  $('#panModo').innerHTML = Object.entries(MODOS).map(([k,X]) => '<button class="modo' + (k === V.modo ? ' sel' : '') + '" data-m="' + k + '"><b>' + X.n + '</b><small>' + X.d + '</small></button>').join('');
+  document.querySelectorAll('#panModo button').forEach(b => b.onclick = () => { $('#panModo').hidden = true; cambiarModo(b.dataset.m); });
+}
+function pintarTiempos(){
+  if (!S || S.fin) return;
+  const t = ahora(), V = S.V, f = faseActual();
+  let grande, meta = '';
+  if (S.paradaAbierta){ grande = (t - S.paradaAbierta)/1000; meta = 'Parada en curso. Vuelta: ' + (V.tAncla ? mseg((t - V.tAncla)/1000) : '—'); }
+  else if (V.ancla == null){ grande = (t - S.inicio)/1000; meta = 'Ve a ' + D.GN[MODOS[V.modo].abajo] + ' o ' + D.GN[MODOS[V.modo].arriba] + '.'; }
+  else if (V.modo === 'T1'){ const tf = V.opuesto ? V.tOpuesto : V.tAncla; grande = (t - tf)/1000;
+    meta = (f.sube ? 'Subida · meta ' + mseg(metaSubidaT1Min(S.cfg.meta)*60) : 'Bajada') + ' · bloque ' + vueltasDe('T1').length + '/' + S.cfg.bloque; }
+  else { grande = (t - V.tAncla)/1000; const mv = metaVueltaMin(V.modo, S.cfg.meta)*60, tf = V.opuesto ? V.tOpuesto : V.tAncla;
+    meta = 'Meta de la vuelta ' + mseg(mv) + ' (' + S.cfg.meta + ' h) · ' + f.txt.toLowerCase() + ' ' + mseg((t - tf)/1000);
+    if (grande > mv) meta += ' · pasaste la meta por ' + mseg(grande - mv); }
+  $('#tReloj').textContent = (V.ancla != null && !S.paradaAbierta) ? mseg(grande) : mmss(grande); $('#tMeta').textContent = meta;
+  const ten = $('#tenue'); if (!ten.hidden) ten.innerHTML = ($('#tVuelta').textContent) + '<br>' + mmss(grande) + '<br>' + (ultimaFC && t - ultimaFC.t < 5000 ? ultimaFC.hr + ' ppm' : '') + '<br><small>toca para volver</small>';
+  const fcF = S.V.tAncla ? statsFC(V.opuesto ? V.tOpuesto : V.tAncla, t) : null;
+  $('#fcFase').textContent = fcF ? f.txt + ': media ' + fcF.avg + ' · máx ' + fcF.max : '';
+  const tot = (t - S.inicio)/1000, par = paradaEn(S.inicio, t);
+  const k = $('#kvTot'); if (k && k.dataset.tot !== String(Math.floor(tot/5))){ k.dataset.tot = String(Math.floor(tot/5)); pintarTotales(); }
+}
+function pintarTotales(){
+  const t = ahora(), tot = ((S.fin || t) - S.inicio)/1000, par = paradaEn(S.inicio, S.fin || t), T = totales();
+  const cuenta = Object.keys(MODOS).map(m => [m, vueltasDe(m).length]).filter(x => x[1]).map(x => MODOS[x[0]].c + ' ×' + x[1]).join(' · ') || '—';
+  $('#kvTot').innerHTML = [['Tiempo', mmss(tot)], ['Parado', mmss(par)], ['En movimiento', mmss(tot - par)], ['Distancia', (T.d/1000).toFixed(2) + ' km'],
+    ['Desnivel', '+' + fmtN(T.up) + ' / −' + fmtN(T.dn) + ' m'], ['Vueltas', cuenta]].map(x => '<b>' + x[0] + '</b><span>' + x[1] + '</span>').join('');
+  $('#tEquiv').innerHTML = textoEquiv(T.up) + '<div class="meta">Bajada acumulada −' + fmtN(T.dn) + ' m · en el Pico bajas −' + fmtN(D.PICO.dn) + ' m.</div>';
+}
+function filaVuelta(v){ const dif = v.modo === 'T1' ? v.sub/60 - v.meta : v.total/60 - v.meta;
+  const cls = dif > 0.25 ? 'mas' : 'menos';
+  return '<tr><td>' + v.n + '</td><td>' + MODOS[v.modo].c + '</td><td>' + mseg(v.sub) + '</td><td>' + mseg(v.baj) + '</td><td class="' + (v.modo === 'T1' ? '' : cls) + '">' + mseg(v.total) + '</td><td class="' + cls + '">' + (dif > 0 ? '+' : '−') + mseg(Math.abs(dif)*60) + '</td><td>' + mseg(v.par) + '</td><td>' + (v.fcSub ? v.fcSub.avg + '/' + v.fcSub.max : '—') + '</td></tr>'; }
+function pintarTabla(sel){ const el = $(sel); if (!S.vueltas.length){ el.innerHTML = '<span class="meta">Todavía ninguna.</span>'; return; }
+  el.innerHTML = '<table><tr><th>#</th><th>Modo</th><th>Sube</th><th>Baja</th><th>Total</th><th>±meta</th><th>Par.</th><th>FC↑</th></tr>' + S.vueltas.map(filaVuelta).join('') + '</table>' +
+    '<div class="meta">±meta: en el corto compara solo la subida. Par. = parada. FC↑ = pulso de subida, media/máxima.</div>'; }
+
+/* ===== mapa ===== */
+const LAT0 = D.G[0][0], LON0 = D.G[0][1], KX = 111320*Math.cos(LAT0*Math.PI/180), KY = 110540;
+const xy = (lat, lon) => [(lon - LON0)*KX, -(lat - LAT0)*KY];
+function dibujarMapa(){
+  const pts = D.SEG.flatMap(s => s.pts).map(p => xy(p[0], p[1]));
+  let x0 = Math.min(...pts.map(p => p[0])) - 90, x1 = Math.max(...pts.map(p => p[0])) + 90, y0 = Math.min(...pts.map(p => p[1])) - 60, y1 = Math.max(...pts.map(p => p[1])) + 60;
+  const svg = $('#mapa'); svg.setAttribute('viewBox', x0 + ' ' + y0 + ' ' + (x1 - x0) + ' ' + (y1 - y0));
+  const pl = (arr, col, w, dash) => '<polyline fill="none" stroke="' + col + '" stroke-width="' + w + '" ' + (dash ? 'stroke-dasharray="6 5" ' : '') + 'vector-effect="non-scaling-stroke" stroke-linejoin="round" points="' + arr.map(p => { const q = xy(p[0], p[1]); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '"/>';
+  const fs = Math.round((y1 - y0)/22);
+  let h = pl(D.CTX, '#2b2e36', 2) + pl(D.SEG[1].pts, '#777', 2, true) + pl(D.SEG[0].pts, '#ff9f43', 3.5) + pl(D.SEG[2].pts, '#5aa9ff', 3.5);
+  const et = ['C↓','C↑','L↓','L↑'];
+  D.G.forEach((g, i) => { const q = xy(g[0], g[1]); h += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + R_GATE + '" fill="none" stroke="#ddd" stroke-width="1.5" vector-effect="non-scaling-stroke"/>' +
+    '<text x="' + (q[0] + 30).toFixed(1) + '" y="' + (q[1] + fs*0.35).toFixed(1) + '" fill="#bbb" font-size="' + fs + '">' + et[i] + '</text>'; });
+  h += '<circle id="posAcc" r="0" fill="#3ecf8e" fill-opacity=".18"/><circle id="posPt" r="0" fill="#3ecf8e" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  svg.innerHTML = h;
+  $('#tMapa').textContent = 'C = trillo corto · L = trillo largo · ↓ abajo · ↑ arriba · círculos de 25 m: ahí se marca solo.';
+}
+function pintarPos(){
+  if (!ultFix || !$('#posPt')) return;
+  const q = xy(ultFix.lat, ultFix.lon);
+  $('#posPt').setAttribute('cx', q[0]); $('#posPt').setAttribute('cy', q[1]); $('#posPt').setAttribute('r', 9);
+  $('#posAcc').setAttribute('cx', q[0]); $('#posAcc').setAttribute('cy', q[1]); $('#posAcc').setAttribute('r', Math.min(200, ultFix.acc));
+  let best = 1e9, bi = 0; D.G.forEach((g, i) => { const d = hav(ultFix.lat, ultFix.lon, g[0], g[1]); if (d < best){ best = d; bi = i; } });
+  $('#tMapa').textContent = 'Punta más cercana: ' + D.GN[bi] + ' a ' + (best >= 1000 ? (best/1000).toFixed(1) + ' km' : Math.round(best) + ' m') + '. C = corto · L = largo · círculos de 25 m.';
+}
+
+/* ===== botones de la sesión ===== */
+$('#bEmpezar').onclick = () => {
+  leerAjustes(); S = nuevaSesion(); ultGuardado = 0; armado.fill(true);
+  mostrar('pVivo'); moverAjustes('#panAjustes'); iniciarGps(); pedirWake(); muestraBat();
+  decir('Sesión iniciada. ' + MODOS[S.V.modo].n + '. Meta de ' + S.cfg.meta + ' horas.');
+  guardarLocal(); pintar();
+};
+$('#bMarcar').onclick = () => {
+  if (!S || S.fin) return; const t = ahora(), ult = S.pases[S.pases.length-1];
+  if (ult && t - ult.t < 90000){ toast('Ya se marcó ' + D.GN[ult.g] + ' hace ' + Math.round((t - ult.t)/1000) + ' s.'); return; }
+  registrarPase(siguientePunta(), t, 'toque');
+};
+$('#bParada').onclick = () => { if (!S || S.fin) return; const t = ahora();
+  if (!S.paradaAbierta){ S.paradaAbierta = t; decir('Parada.'); }
+  else { const dur = (t - S.paradaAbierta)/1000; S.paradas.push({t0:S.paradaAbierta, t1:t}); S.paradaAbierta = null; decir('Seguimos. Parada de ' + hablarDur(dur) + '.'); }
+  guardarLocal(); pintar(); };
+$('#bModo').onclick = () => { $('#panModo').hidden = !$('#panModo').hidden; $('#panExtra').hidden = true; };
+$('#bExtra').onclick = () => { const p = $('#panExtra'); p.hidden = !p.hidden; $('#panModo').hidden = true;
+  p.innerHTML = '<div class="meta">Súmalo cuando lo termines, si caminaste esos tramos fuera de los trillos.</div>' +
+    D.EXTRA.map(e => '<button class="modo" data-e="' + e.id + '"><b>' + e.n + '</b><small>' + (e.d/1000).toFixed(2) + ' km · +' + e.up + ' / −' + e.dn + ' m</small></button>').join('') +
+    '<button class="modo" id="bDeshacerExtra">Quitar el último sumado' + (S.extras.length ? ' (' + S.extras[S.extras.length-1].n + ')' : '') + '</button>';
+  p.querySelectorAll('button[data-e]').forEach(b => b.onclick = () => { const e = D.EXTRA.find(x => x.id === b.dataset.e); const antes = totales().up;
+    S.extras.push(Object.assign({t:ahora()}, e)); hitoEquiv(antes, totales().up); decir('Sumado: ' + e.n + '.'); p.hidden = true; guardarLocal(); pintar(); });
+  $('#bDeshacerExtra').onclick = () => { if (S.extras.length){ const e = S.extras.pop(); toast('Quitado: ' + e.n); } p.hidden = true; guardarLocal(); pintar(); }; };
+function moverAjustes(dest){ const a = $('#ajustes'); $(dest).appendChild(a);
+  if (dest === '#panAjustes') a.insertAdjacentElement('afterbegin', $('#bandaEnAjustes') || crearBandaAjustes());
+  else { const b = $('#bandaEnAjustes'); if (b) b.remove(); } }
+function crearBandaAjustes(){ const d = document.createElement('div'); d.id = 'bandaEnAjustes'; d.className = 'row';
+  d.innerHTML = '<button id="bBanda2">Conectar banda</button><div class="seg" id="segMeta2"><button data-meta="11">Meta 11 h</button><button data-meta="13">Meta 13 h</button></div>';
+  setTimeout(() => { $('#bBanda2').onclick = conectarBanda; document.querySelectorAll('#segMeta2 button').forEach(b => b.onclick = () => { cfg.meta = +b.dataset.meta; guardarCfg(); if (S && !S.fin){ S.cfg.meta = cfg.meta; guardarLocal(); pintar(); } pintarAjustes(); }); }, 0);
+  setTimeout(pintarAjustes, 0); return d; }
+$('#bAjustes').onclick = () => { $('#panAjustes').hidden = !$('#panAjustes').hidden; };
+$('#bTenue').onclick = () => { $('#tenue').hidden = false; pintarTiempos(); };
+$('#tenue').onclick = () => { $('#tenue').hidden = true; };
+$('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
+$('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
+$('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
+function terminar(){ const t = ahora();
+  if (S.paradaAbierta){ S.paradas.push({t0:S.paradaAbierta, t1:t}); S.paradaAbierta = null; }
+  S.fin = t; muestraBat();
+  S.diag.banda = {nombre: dev ? (dev.name || '?') : null, rr: rrN, sospechososPct: rrN > 1 ? Math.round(1000*rrArt/(rrN-1))/10 : null, desconexiones, bateriaPct: bateriaBanda};
+  pararGps(); soltarWake(); decir('Sesión terminada.'); guardarLocal(); mostrarFin(); }
+
+/* ===== resumen y archivo ===== */
+function resumenTexto(){
+  const fin = S.fin || ahora(), tot = (fin - S.inicio)/1000, par = paradaEn(S.inicio, fin), T = totales(), e = equiv(T.up);
+  const L = [];
+  L.push('Pico en vivo v0.1 · Trillo Resolí · ' + fecha(S.inicio) + ' ' + hora(S.inicio) + '–' + hora(fin));
+  L.push('Meta: ' + S.cfg.meta + ' h · modos: ' + (Object.keys(MODOS).map(m => [m, vueltasDe(m).length]).filter(x => x[1]).map(x => MODOS[x[0]].n + ' ×' + x[1]).join(', ') || 'sin vueltas'));
+  L.push('Tiempo ' + mmss(tot) + ' · parado ' + mmss(par) + ' · ' + (T.d/1000).toFixed(2) + ' km · +' + fmtN(T.up) + ' / −' + fmtN(T.dn) + ' m');
+  L.push('Equivale a: ' + (e.a ? 'La Ciénaga → ' + e.a.n + ' (+' + fmtN(e.a.up) + ')' + (e.b ? '; faltan ' + fmtN(e.falta) + ' m para ' + e.b.n : '') : 'antes de Los Tablones'));
+  if (S.extras.length) L.push('Asfalto sumado: ' + S.extras.map(x => x.n).join(' | '));
+  L.push('Vueltas:');
+  for (const v of S.vueltas){
+    if (v.modo === 'T1') L.push(' ' + v.n + ' Corto: subida ' + mseg(v.sub) + ' (meta ' + mseg(v.meta*60) + ')' + (v.fcSub ? ' FC ' + v.fcSub.avg + '/' + v.fcSub.max : '') + ' · bajada ' + mseg(v.baj));
+    else L.push(' ' + v.n + ' ' + MODOS[v.modo].c + ': subida ' + mseg(v.sub) + (v.fcSub ? ' (FC ' + v.fcSub.avg + '/' + v.fcSub.max + (v.fcSub.z5 ? ', Z5 ' + mseg(v.fcSub.z5) : '') + ')' : '') + ' · bajada ' + mseg(v.baj) + (v.fcBaj ? ' (FC ' + v.fcBaj.avg + ')' : '') + ' · total ' + mseg(v.total) + ' (meta ' + mseg(v.meta*60) + ') · parada ' + mseg(v.par));
+  }
+  if (!S.vueltas.length) L.push(' ninguna');
+  const fc = statsFC(S.inicio, fin);
+  if (fc) L.push('Pulso: media ' + fc.avg + ' · máx ' + fc.max + ' · sobre ' + S.cfg.techo + ': ' + mmss(fc.sobre) + ' · Z5: ' + mmss(fc.z5));
+  const toq = S.pases.filter(p => p.src === 'toque').length, inf = S.pases.filter(p => p.src === 'inferida').length;
+  L.push('Puntas: ' + S.pases.length + ' (GPS ' + (S.pases.length - toq - inf) + ', botón ' + toq + ', deducidas ' + inf + ')');
+  const ocu = S.diag.oculto.reduce((a, x) => a + x[1], 0), b = S.diag.bat;
+  L.push('Diagnóstico: GPS ' + S.diag.gps.fixes + ' puntos, hueco máx ' + S.diag.gps.maxGapS + ' s · pantalla apagada ' + mmss(ocu) +
+    (b.length >= 2 ? ' · batería ' + b[0][1] + '→' + b[b.length-1][1] + ' %' : '') +
+    (S.diag.banda && S.diag.banda.rr ? ' · RR ' + fmtN(S.diag.banda.rr) + ' (' + S.diag.banda.sospechososPct + ' % sospechosos), desconexiones ' + S.diag.banda.desconexiones : ''));
+  return L.join('\n');
+}
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla('#tablaF'); }
+function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-en-vivo_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
+function blobSesion(){ return new Blob([JSON.stringify(S)], {type:'application/json'}); }
+function descargar(nombre, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('#bGuardar').onclick = async () => { const nombre = nombreArchivo(), blob = blobSesion();
+  if (window.showSaveFilePicker){ try { const h = await showSaveFilePicker({suggestedName:nombre, types:[{description:'Sesión', accept:{'application/json':['.json']}}]});
+      const w = await h.createWritable(); await w.write(blob); await w.close(); $('#tGuardar').textContent = 'Guardado: ' + nombre; return; }
+    catch(e){ if (e.name === 'AbortError') return; log('Guardar: ' + e.message); } }
+  descargar(nombre, blob); $('#tGuardar').textContent = 'Descargado: ' + nombre + ' (carpeta Descargas). Pásalo a MEGA › FORJA › PicoEnVivo.'; };
+$('#bCompartir').onclick = async () => { const f = new File([blobSesion()], nombreArchivo(), {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[f]})){ try { await navigator.share({files:[f], title:'Pico en vivo', text:resumenTexto()}); $('#tGuardar').textContent = 'Compartido.'; } catch(e){ if (e.name !== 'AbortError') $('#tGuardar').textContent = 'Compartir: ' + e.message; } }
+  else $('#tGuardar').textContent = 'Este navegador no comparte archivos: usa Guardar archivo.'; };
+$('#bCopiar').onclick = async () => { const t = resumenTexto();
+  try { await navigator.clipboard.writeText(t); $('#tGuardar').textContent = 'Resumen copiado: pégalo en el chat.'; }
+  catch(e){ const r = document.createRange(); r.selectNodeContents($('#resumen')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
+$('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
+$('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; moverAjustes('#hostAjustes'); pintarAjustes(); arranque(); };
+
+/* ===== arranque ===== */
+function arranque(){
+  dibujarMapa(); pintarAjustes(); mostrar('pIni');
+  const s = cargarLocal();
+  if (s && !s.fin){ $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = 'Empezó ' + fecha(s.inicio) + ' a las ' + hora(s.inicio) + ' · ' + s.vueltas.length + ' vueltas.'; }
+  else if (s && s.fin){ S = s; mostrarFin(); }
+  else $('#cardReanudar').hidden = true;
+}
+$('#bReanudar').onclick = () => { S = cargarLocal(); if (!S) return; Object.assign(cfg, {meta:S.cfg.meta}); armado.fill(true);
+  mostrar('pVivo'); moverAjustes('#panAjustes'); pintarAjustes(); iniciarGps(); pedirWake();
+  decir('Sesión reanudada. Si usas la banda, conéctala otra vez en Ajustes.'); pintar(); };
+arranque();
+window.__pev = {onFix, onHRData, tick, registrarPase, cambiarModo, get S(){ return S; }, metaVueltaMin, metaSubidaT1Min, kmELap, totales, resumenTexto, armado};
+</script>
+<script>
+'use strict';
+/* ===== Cargador de la ruta (solo en la versión pública) ===== */
+(function(){
+  const KEYD = 'pev_datos_v1';
+  const valida = d => !!(d && Array.isArray(d.G) && d.G.length === 4 && Array.isArray(d.GN) && Array.isArray(d.SEG) && d.SEG.length === 3 &&
+    d.SEG.every(s => Array.isArray(s.pts) && s.pts.length > 1) && Array.isArray(d.CTX) && Array.isArray(d.CP) && d.CP.length === 14 &&
+    d.PICO && d.PICO.kmE > 0 && d.PICO.arrT && Array.isArray(d.EXTRA));
+  const el = id => document.getElementById(id);
+  function arrancar(d){
+    window.__D = d;
+    document.body.classList.remove('sinRuta'); el('cargaRuta').hidden = true;
+    el('rutaInfo').textContent = d.SEG.length + ' trillos · ' + d.CP.length + ' puntos del Pico';
+    const s = document.createElement('script'); s.textContent = el('principal').textContent; document.body.appendChild(s);
+  }
+  let d = null; try { d = JSON.parse(localStorage.getItem(KEYD) || 'null'); } catch(e) {}
+  if (valida(d)) arrancar(d); else el('cargaRuta').hidden = false;
+  el('fRuta').onchange = async ev => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    let x = null; try { x = JSON.parse(await f.text()); } catch(e) { el('errRuta').textContent = 'Ese archivo no es un JSON válido.'; return; }
+    if (!valida(x)) { el('errRuta').textContent = 'Ese no es el datos.json de Pico en vivo.'; return; }
+    try { localStorage.setItem(KEYD, JSON.stringify(x)); } catch(e) { el('errRuta').textContent = 'No pude guardarlo en Chrome; tendrás que cargarlo cada vez.'; }
+    arrancar(x);
+  };
+  let confirmar = false;
+  el('bCambiarRuta').onclick = () => {
+    if (!confirmar) { confirmar = true; el('bCambiarRuta').textContent = 'Toca otra vez para cambiarlo (tu sesión no se borra)'; setTimeout(() => { confirmar = false; el('bCambiarRuta').textContent = 'Cambiar archivo'; }, 5000); return; }
+    try { localStorage.removeItem(KEYD); } catch(e) {} location.reload();
+  };
+  if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw: ' + e.message));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1014">
+<title>Pico en vivo · Prueba de sensores</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+
+<style>
+:root{--bg:#0f1014;--card:#181a21;--line:#2a2d37;--txt:#e9e9ee;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px 12px 60px}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.card h2{font-size:16px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.est{font-size:18px;width:22px;text-align:center}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+button{background:#262a35;color:var(--txt);border:1px solid #3a3f4d;border-radius:10px;padding:10px 12px;font-size:15px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#071223;font-weight:700}
+button:disabled{opacity:.45}
+.big{font-size:26px;font-weight:800;letter-spacing:.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin-top:6px}
+.kv b{color:var(--mut);font-weight:500}
+.log{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--mut);white-space:pre-wrap;max-height:140px;overflow:auto;margin-top:6px}
+ol{padding-left:20px;margin:6px 0}
+textarea{width:100%;height:160px;background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;font:12px ui-monospace,Menlo,Consolas,monospace}
+.ok{color:var(--ok)}.mal{color:var(--mal)}.esp{color:var(--esp)}
+</style>
+</head>
+<body>
+<main>
+<h1>Pico en vivo · Prueba de sensores</h1>
+<div class="sub">v1 · 20 nov 2026 · Esta página no usa internet. Solo prueba qué funciona en este celular.</div>
+
+<div class="card">
+  <h2>Cómo usarla</h2>
+  <ol class="meta">
+    <li>Prueba cada sección de arriba abajo. La banda puede esperar a que llegue la correa.</li>
+    <li>Para la prueba de pantalla apagada, deja el GPS (y la banda, si la tienes) encendidos, apaga la pantalla 60 s y vuelve.</li>
+    <li>Al final toca <b>Copiar informe</b> y pégalo en el chat, o <b>Guardar informe</b>.</li>
+  </ol>
+  <div class="meta">El informe redondea tu ubicación a ~100 m.</div>
+</div>
+
+<div class="card" id="cDonde">
+  <h2><span class="est" id="eDonde">⏳</span>1 · Dónde se abrió</h2>
+  <div class="kv" id="kvDonde"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eGps">·</span>2 · GPS del celular</h2>
+  <div class="meta">Sal a un lugar abierto o junto a una ventana. El primer punto puede tardar 30–60 s.</div>
+  <div class="row"><button class="pri" id="bGps">Encender GPS</button><button id="bGpsOff" disabled>Apagar</button></div>
+  <div class="kv" id="kvGps"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eBle">·</span>3 · Banda de pecho (Bluetooth)</h2>
+  <div class="meta">La H9 acepta una sola conexión Bluetooth: desconéctala de otras apps. Al Garmin le llega por ANT+ al mismo tiempo. Humedece los electrodos.</div>
+  <div class="row"><button class="pri" id="bBle">Conectar banda</button><button id="bBleOff" disabled>Desconectar</button></div>
+  <div class="big" id="hr">— ppm</div>
+  <div class="kv" id="kvBle"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eWake">·</span>4 · Mantener la pantalla encendida</h2>
+  <div class="row"><button class="pri" id="bWake">Activar</button></div>
+  <div class="kv" id="kvWake"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eVoz">·</span>5 · Voz</h2>
+  <div class="row"><button class="pri" id="bVoz">Probar voz</button></div>
+  <div class="kv" id="kvVoz"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eAvisos">·</span>6 · Vibración y pitido</h2>
+  <div class="row"><button class="pri" id="bVib">Vibrar</button><button class="pri" id="bBeep">Pitido</button></div>
+  <div class="row"><span class="meta" style="align-self:center">¿Sentiste la vibración?</span><button data-conf="vib" data-v="1">Sí</button><button data-conf="vib" data-v="0">No</button></div>
+  <div class="row"><span class="meta" style="align-self:center">¿Oíste el pitido?</span><button data-conf="beep" data-v="1">Sí</button><button data-conf="beep" data-v="0">No</button></div>
+  <div class="kv" id="kvAvisos"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eFondo">·</span>7 · Pantalla apagada</h2>
+  <div class="meta">Con el GPS encendido (y la banda, si la tienes), apaga la pantalla 60 s y vuelve. La página mide cuánto tiempo dejaron de llegar los datos.</div>
+  <div class="kv" id="kvFondo"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eBat">·</span>8 · Batería</h2>
+  <div class="kv" id="kvBat"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eGuardar">·</span>9 · Guardar archivos</h2>
+  <div class="meta">Lo ideal: elegir la carpeta <b>FORJA › PicoEnVivo</b> de MEGA, como hace Respiración en el Huawei.</div>
+  <div class="row"><button class="pri" id="bCarpeta">Elegir carpeta y escribir prueba</button><button id="bDescarga">Descargar prueba</button><button id="bShareTest">Compartir prueba</button></div>
+  <div class="kv" id="kvGuardar"></div>
+</div>
+
+<div class="card">
+  <h2><span class="est" id="eLarga">·</span>10 · Prueba larga (horas)</h2>
+  <div class="meta">Para el camping: enciende la banda si la llevas, toca <b>Empezar prueba larga</b> (enciende el GPS), apaga la pantalla y guarda el teléfono. Al final toca <b>Terminar</b> y <b>Guardar informe</b>. Si Chrome cierra la página, lo medido hasta ese momento queda guardado: ábrela de nuevo y toca Terminar.</div>
+  <div class="row"><button class="pri" id="bLarga">Empezar prueba larga</button><button id="bLargaFin" disabled>Terminar</button></div>
+  <div class="kv" id="kvLarga"></div>
+</div>
+
+<div class="card">
+  <h2>Informe</h2>
+  <div class="row"><button class="pri" id="bCopiar">Copiar informe</button><button id="bGuardarInf">Guardar informe</button></div>
+  <textarea id="informe" readonly></textarea>
+  <div class="log" id="log"></div>
+</div>
+</main>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const T0 = Date.now();
+const R = {version:'prueba-sensores v1.1', inicio:new Date(T0).toISOString(), donde:{}, gps:{}, banda:{}, pantalla:{}, voz:{}, avisos:{}, fondo:{eventos:[]}, bateria:{}, guardar:{}, errores:[]};
+const L = [];
+function log(t){ const s = new Date().toLocaleTimeString('es-DO') + '  ' + t; L.push(s); $('#log').textContent = L.slice(-40).join('\n'); }
+function kv(id, obj){ $(id).innerHTML = Object.entries(obj).map(([k,v]) => '<b>'+k+'</b><span>'+v+'</span>').join(''); }
+function est(id, v){ $(id).textContent = v === true ? '✅' : v === false ? '❌' : v === 'esp' ? '⏳' : v; }
+function si(b){ return b ? '<span class="ok">sí</span>' : '<span class="mal">no</span>'; }
+window.addEventListener('error', e => { R.errores.push(String(e.message)); log('Error: ' + e.message); informe(); });
+window.addEventListener('unhandledrejection', e => { R.errores.push(String(e.reason && e.reason.message || e.reason)); log('Error: ' + (e.reason && e.reason.message || e.reason)); informe(); });
+
+/* ---------- 1 · dónde ---------- */
+(function(){
+  const ua = navigator.userAgent;
+  const chrome = (ua.match(/Chrome\/([\d.]+)/) || [])[1] || '?';
+  const android = (ua.match(/Android ([\d.]+)/) || [])[1] || '?';
+  R.donde = {
+    protocolo: location.protocol, origen: location.origin, seguro: !!window.isSecureContext,
+    chrome: chrome, android: android, enLinea: navigator.onLine,
+    apis: {
+      gps: 'geolocation' in navigator, bluetooth: 'bluetooth' in navigator, wakeLock: 'wakeLock' in navigator,
+      voz: 'speechSynthesis' in window, vibrar: 'vibrate' in navigator, bateria: 'getBattery' in navigator,
+      carpeta: 'showDirectoryPicker' in window, compartir: 'share' in navigator, portapapeles: !!(navigator.clipboard && navigator.clipboard.writeText),
+      almacenamiento: (() => { try { localStorage.setItem('_pp','1'); const ok = localStorage.getItem('_pp') === '1'; localStorage.removeItem('_pp'); return ok; } catch(e){ return false; } })()
+    }
+  };
+  const a = R.donde.apis;
+  kv('#kvDonde', {
+    'Abierta como': location.protocol + ' <span class="meta">' + (location.href.length > 60 ? location.href.slice(0,60)+'…' : location.href) + '</span>',
+    'Página segura': si(R.donde.seguro),
+    'Chrome / Android': chrome + ' / ' + android,
+    'GPS · Bluetooth': si(a.gps) + ' · ' + si(a.bluetooth),
+    'Pantalla · Voz · Vibrar': si(a.wakeLock) + ' · ' + si(a.voz) + ' · ' + si(a.vibrar),
+    'Carpeta · Compartir': si(a.carpeta) + ' · ' + si(a.compartir),
+    'Guardar en el navegador': si(a.almacenamiento)
+  });
+  est('#eDonde', R.donde.seguro && a.gps && a.bluetooth);
+  if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({name:'geolocation'})
+    .then(p => { R.donde.permisoGps = p.state; p.onchange = () => { R.donde.permisoGps = p.state; log('Permiso de GPS: ' + p.state); informe(); }; log('Permiso de GPS: ' + p.state); informe(); })
+    .catch(e => { R.donde.permisoGps = 'no se pudo leer (' + e.message + ')'; informe(); });
+  log('Abierta como ' + location.protocol + ' · segura: ' + R.donde.seguro);
+})();
+
+/* ---------- 2 · GPS ---------- */
+let gpsId = null; const fixes = [];
+function hav(a,b,c,d){ const r=6371000,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=p2-p1,dl=(d-b)*Math.PI/180;
+  const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2; return 2*r*Math.asin(Math.sqrt(h)); }
+function mediana(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; }
+function pintaGps(){
+  const n = fixes.length, f = fixes[n-1];
+  const ints = []; let dist = 0, maxGap = 0;
+  for (let i=1;i<n;i++){ const g=(fixes[i].t-fixes[i-1].t)/1000; ints.push(g); if(g>maxGap) maxGap=g;
+    if (fixes[i].acc < 30 && fixes[i-1].acc < 30) dist += hav(fixes[i-1].lat,fixes[i-1].lon,fixes[i].lat,fixes[i].lon); }
+  R.gps = { puntos:n, primerPuntoS: n ? Math.round((fixes[0].t - R.gps._ini)/1000) : null, precisionM: f ? Math.round(f.acc) : null,
+    mejorPrecisionM: n ? Math.round(Math.min(...fixes.map(x=>x.acc))) : null, cadaS: mediana(ints), huecoMaxS: Math.round(maxGap),
+    altitudM: f && f.alt != null ? Math.round(f.alt) : null, distanciaM: Math.round(dist),
+    posAprox: f ? (f.lat.toFixed(3) + ', ' + f.lon.toFixed(3)) : null, _ini: R.gps._ini, error: R.gps.error || null, errores: R.gps.errores || 0 };
+  kv('#kvGps', {
+    'Puntos': n + (R.gps.primerPuntoS != null ? ' (el primero a los ' + R.gps.primerPuntoS + ' s)' : ''),
+    'Precisión': f ? Math.round(f.acc) + ' m (mejor: ' + R.gps.mejorPrecisionM + ' m)' : '—',
+    'Un punto cada': R.gps.cadaS != null ? R.gps.cadaS.toFixed(1) + ' s' : '—',
+    'Altitud del GPS': R.gps.altitudM != null ? R.gps.altitudM + ' m' : 'no la da',
+    'Distancia': R.gps.distanciaM + ' m',
+    'Posición': f ? f.lat.toFixed(5) + ', ' + f.lon.toFixed(5) : '—'
+  });
+  est('#eGps', n >= 3 ? true : 'esp');
+  informe();
+}
+$('#bGps').onclick = () => {
+  if (!navigator.geolocation) { R.gps.error = 'sin API'; est('#eGps', false); informe(); return; }
+  R.gps._ini = Date.now(); fixes.length = 0; est('#eGps','esp'); log('GPS: pidiendo permiso…');
+  gpsId = navigator.geolocation.watchPosition(p => {
+    const c = p.coords; fixes.push({t:Date.now(), lat:c.latitude, lon:c.longitude, acc:c.accuracy, alt:c.altitude});
+    marcaEvento('gps'); pintaGps();
+  }, e => { R.gps.errores = (R.gps.errores || 0) + 1; R.gps.error = e.code + ' ' + e.message; log('GPS error ' + e.code + ': ' + e.message);
+    if (fixes.length < 3) est('#eGps', e.code === 1 ? false : 'esp'); informe(); },
+  {enableHighAccuracy:true, maximumAge:0, timeout:60000});
+  $('#bGps').disabled = true; $('#bGpsOff').disabled = false;
+};
+$('#bGpsOff').onclick = () => { if (gpsId != null) navigator.geolocation.clearWatch(gpsId); gpsId = null;
+  $('#bGps').disabled = false; $('#bGpsOff').disabled = true; log('GPS apagado'); };
+
+/* ---------- 3 · banda ---------- */
+let dev = null, chr = null; const hrs = [], rrs = []; let notifs = 0, conRR = 0, contacto = null, bateriaBanda = null, desconexiones = 0;
+function onHR(ev){
+  const dv = ev.target.value; const fl = dv.getUint8(0); let i = 1;
+  const hr = (fl & 1) ? dv.getUint16(i, true) : dv.getUint8(i); i += (fl & 1) ? 2 : 1;
+  if (fl & 0x04) contacto = !!(fl & 0x02);
+  if (fl & 0x08) i += 2;
+  const nuevos = [];
+  if (fl & 0x10) { while (i + 1 < dv.byteLength) { nuevos.push(Math.round(dv.getUint16(i, true) / 1024 * 1000)); i += 2; } }
+  notifs++; if (nuevos.length) conRR++;
+  hrs.push(hr); rrs.push(...nuevos); marcaEvento('banda');
+  pintaBle();
+}
+function pintaBle(){
+  const last = hrs[hrs.length-1];
+  $('#hr').textContent = (last || '—') + ' ppm';
+  let art = 0; for (let i=1;i<rrs.length;i++) if (Math.abs(rrs[i]-rrs[i-1]) / rrs[i-1] > 0.2) art++;
+  R.banda = { nombre: dev ? (dev.name || '?') : null, avisos: notifs, avisosConRR: conRR, rr: rrs.length,
+    artefactosPct: rrs.length > 1 ? Math.round(1000*art/(rrs.length-1))/10 : null, contacto, bateriaPct: bateriaBanda,
+    desconexiones, fcMedia: hrs.length ? Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length) : null, error: R.banda.error || null };
+  kv('#kvBle', {
+    'Banda': R.banda.nombre || '—',
+    'Avisos recibidos': notifs + ' (con RR: ' + conRR + ')',
+    'Intervalos RR': rrs.length + (rrs.length ? ' · últimos: ' + rrs.slice(-5).join(', ') + ' ms' : ''),
+    'RR sospechosos (>20 %)': R.banda.artefactosPct != null ? R.banda.artefactosPct + ' %' : '—',
+    'Contacto con la piel': contacto == null ? 'no lo informa' : si(contacto),
+    'Batería de la banda': bateriaBanda != null ? bateriaBanda + ' %' : '—',
+    'Desconexiones': desconexiones
+  });
+  est('#eBle', rrs.length >= 20 ? true : 'esp');
+  informe();
+}
+async function enlazarBanda(){
+  const srv = await dev.gatt.connect();
+  const svc = await srv.getPrimaryService('heart_rate');
+  chr = await svc.getCharacteristic('heart_rate_measurement');
+  chr.addEventListener('characteristicvaluechanged', onHR);
+  await chr.startNotifications();
+  try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); bateriaBanda = (await b.readValue()).getUint8(0); } catch(e) {}
+  log('Banda conectada: ' + (dev.name || '?')); pintaBle();
+}
+$('#bBle').onclick = async () => {
+  if (!navigator.bluetooth) { R.banda.error = 'sin API'; est('#eBle', false); informe(); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    dev.addEventListener('gattserverdisconnected', async () => {
+      desconexiones++; log('Banda desconectada'); pintaBle();
+      if ($('#bBleOff').disabled) return;
+      for (let n=1;n<=3;n++){ try { await new Promise(r=>setTimeout(r,1500)); await enlazarBanda(); return; } catch(e){ log('Reintento ' + n + ': ' + e.message); } }
+    });
+    est('#eBle','esp'); await enlazarBanda();
+    $('#bBle').disabled = true; $('#bBleOff').disabled = false;
+  } catch(e) { R.banda.error = e.name + ': ' + e.message; log('Banda: ' + R.banda.error); est('#eBle', e.name === 'NotFoundError' ? '·' : false); informe(); }
+};
+$('#bBleOff').onclick = () => { $('#bBleOff').disabled = true; $('#bBle').disabled = false; try { dev.gatt.disconnect(); } catch(e) {} };
+
+/* ---------- 4 · pantalla encendida ---------- */
+let wl = null, wlPedido = false;
+async function pedirWake(){
+  try { wl = await navigator.wakeLock.request('screen'); R.pantalla = {activo:true, veces:(R.pantalla.veces||0)+1};
+    wl.addEventListener('release', () => { R.pantalla.activo = false; pintaWake(); }); log('Pantalla encendida: activo'); }
+  catch(e) { R.pantalla = {activo:false, error:e.name + ': ' + e.message}; log('Pantalla: ' + R.pantalla.error); }
+  pintaWake();
+}
+function pintaWake(){ kv('#kvWake', {'Activo': si(R.pantalla.activo), 'Pedidos': R.pantalla.veces || 0, 'Error': R.pantalla.error || '—'});
+  est('#eWake', R.pantalla.error ? false : R.pantalla.veces ? true : '·'); informe(); }
+$('#bWake').onclick = () => { if (!navigator.wakeLock) { R.pantalla = {error:'sin API'}; pintaWake(); return; } wlPedido = true; pedirWake(); };
+
+/* ---------- 5 · voz ---------- */
+function vocesEs(){ return (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^es/i.test(v.lang)); }
+$('#bVoz').onclick = () => {
+  if (!window.speechSynthesis) { R.voz = {error:'sin API'}; est('#eVoz', false); informe(); return; }
+  const go = () => {
+    const vs = vocesEs(), u = new SpeechSynthesisUtterance('Prueba de voz. Faltan quince minutos para Agüita Fría. Toca beber agua.');
+    const pref = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang)) || vs.find(v => v.localService) || vs[0];
+    if (pref) { u.voice = pref; u.lang = pref.lang; } else u.lang = 'es-ES';
+    const t = Date.now(); R.voz = {voces: speechSynthesis.getVoices().length, vocesEs: vs.length, usada: pref ? pref.name + ' (' + pref.lang + (pref.localService ? ', sin internet' : ', con internet') + ')' : 'la de por defecto'};
+    u.onend = () => { R.voz.terminoS = Math.round((Date.now()-t)/100)/10; est('#eVoz', true); pintaVoz(); };
+    u.onerror = e => { R.voz.error = e.error; est('#eVoz', false); pintaVoz(); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u); est('#eVoz','esp'); pintaVoz();
+  };
+  if (!speechSynthesis.getVoices().length) { speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; go(); }; setTimeout(() => { if (!R.voz.voces) go(); }, 1500); } else go();
+};
+function pintaVoz(){ kv('#kvVoz', {'Voces (en español)': (R.voz.voces||0) + ' (' + (R.voz.vocesEs||0) + ')', 'Usada': R.voz.usada || '—', 'Terminó en': R.voz.terminoS != null ? R.voz.terminoS + ' s' : '—', 'Error': R.voz.error || '—'}); informe(); }
+
+/* ---------- 6 · vibración y pitido ---------- */
+let actx = null;
+$('#bVib').onclick = () => { R.avisos.vibrarApi = navigator.vibrate ? navigator.vibrate([250,120,250]) : false; pintaAvisos(); };
+$('#bBeep').onclick = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = 880; g.gain.value = 0.25; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.35); R.avisos.pitidoApi = true; }
+  catch(e) { R.avisos.pitidoApi = false; R.avisos.pitidoError = e.message; } pintaAvisos(); };
+document.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => { R.avisos[b.dataset.conf === 'vib' ? 'vibro' : 'oyoPitido'] = b.dataset.v === '1'; pintaAvisos(); });
+function pintaAvisos(){
+  kv('#kvAvisos', {'Vibración': R.avisos.vibro == null ? (R.avisos.vibrarApi == null ? '—' : 'enviada; confirma arriba') : si(R.avisos.vibro),
+    'Pitido': R.avisos.oyoPitido == null ? (R.avisos.pitidoApi == null ? '—' : 'enviado; confirma arriba') : si(R.avisos.oyoPitido)});
+  const ok = R.avisos.vibro, ok2 = R.avisos.oyoPitido;
+  est('#eAvisos', ok == null || ok2 == null ? '·' : (ok && ok2) ? true : false); informe();
+}
+
+/* ---------- 7 · pantalla apagada ---------- */
+const evT = {gps:[], banda:[]}; let ocultaDesde = null;
+function marcaEvento(k){ const t = Date.now(); evT[k].push(t); if (evT[k].length > 5000) evT[k].shift(); eventoLarga(k, t); }
+function huecoEn(arr, a, b){ const xs = arr.filter(t => t >= a - 15000 && t <= b + 15000); if (xs.length < 2) return null;
+  let m = 0; for (let i=1;i<xs.length;i++) m = Math.max(m, xs[i]-xs[i-1]); return Math.round(m/1000); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ocultaDesde = Date.now(); guardaLarga(true); return; }
+  if (ocultaDesde) {
+    const a = ocultaDesde, b = Date.now(); ocultaDesde = null;
+    const e = { apagadaS: Math.round((b-a)/1000), gpsHuecoS: huecoEn(evT.gps, a, b), bandaHuecoS: huecoEn(evT.banda, a, b),
+      gpsActivo: gpsId != null, bandaActiva: !!(dev && dev.gatt && dev.gatt.connected) };
+    R.fondo.eventos.push(e); log('Pantalla apagada ' + e.apagadaS + ' s · GPS sin datos ' + e.gpsHuecoS + ' s · banda sin datos ' + e.bandaHuecoS + ' s');
+    if (LG && !LG.fin && a >= LG.ini) { const x = (b-a)/1000; LG.oculto.s += x; LG.oculto.veces++; LG.oculto.max = Math.max(LG.oculto.max, Math.round(x)); guardaLarga(true); pintaLarga(); }
+    if (wlPedido && (!wl || wl.released)) pedirWake();
+    pintaFondo();
+  }
+});
+function pintaFondo(){
+  const ev = R.fondo.eventos, u = ev[ev.length-1];
+  if (!u) return;
+  kv('#kvFondo', {'Pantalla apagada': u.apagadaS + ' s', 'GPS sin datos (máx.)': u.gpsActivo ? (u.gpsHuecoS != null ? u.gpsHuecoS + ' s' : 'sin datos') : 'GPS apagado',
+    'Banda sin datos (máx.)': u.bandaActiva ? (u.bandaHuecoS != null ? u.bandaHuecoS + ' s' : 'sin datos') : 'banda apagada', 'Pruebas hechas': ev.length});
+  const g = u.gpsActivo ? (u.gpsHuecoS != null && u.gpsHuecoS < 10) : null;
+  est('#eFondo', u.apagadaS < 30 ? '·' : g === null ? '·' : g); informe();
+}
+
+/* ---------- 8 · batería ---------- */
+(async function(){
+  if (!navigator.getBattery) { R.bateria = {error:'sin API'}; kv('#kvBat', {'Batería': 'el navegador no la informa'}); est('#eBat', '·'); return; }
+  try {
+    const b = await navigator.getBattery(); const ini = {t:Date.now(), n:b.level};
+    const pinta = () => { const h = (Date.now()-ini.t)/3600000, gasto = (ini.n - b.level)*100;
+      R.bateria = {inicioPct: Math.round(ini.n*100), ahoraPct: Math.round(b.level*100), cargando: b.charging, minutos: Math.round(h*60),
+        pctPorHora: h > 0.15 && !b.charging ? Math.round(gasto/h*10)/10 : null};
+      kv('#kvBat', {'Ahora': R.bateria.ahoraPct + ' %' + (b.charging ? ' (cargando)' : ''), 'Al abrir': R.bateria.inicioPct + ' %', 'Minutos': R.bateria.minutos,
+        'Gasto por hora': R.bateria.pctPorHora != null ? R.bateria.pctPorHora + ' %' : 'se calcula después de 10 min sin cargar'});
+      est('#eBat', R.bateria.pctPorHora != null ? true : '·');
+      if (LG && !LG.fin) { const u = LG.bat[LG.bat.length-1], p = Math.round(b.level*100);
+        if (!u || u[1] !== p || u[2] !== b.charging) { LG.bat.push([Math.round((Date.now()-LG.ini)/1000), p, b.charging]); guardaLarga(true); } }
+      informe(); };
+    window.__batPinta = pinta;
+    b.addEventListener('levelchange', pinta); b.addEventListener('chargingchange', pinta); setInterval(pinta, 60000); pinta();
+  } catch(e) { R.bateria = {error:e.message}; }
+})();
+
+/* ---------- 9 · guardar ---------- */
+let carpeta = null;
+function archivoPrueba(){ return new File([JSON.stringify({prueba:true, hora:new Date().toISOString()}, null, 1)], 'prueba-guardado.json', {type:'application/json'}); }
+$('#bCarpeta').onclick = async () => {
+  if (!window.showDirectoryPicker) { R.guardar.carpeta = 'sin API'; pintaGuardar(); return; }
+  try { carpeta = await showDirectoryPicker({mode:'readwrite', id:'pico-en-vivo'});
+    const fh = await carpeta.getFileHandle('prueba-guardado.json', {create:true}); const w = await fh.createWritable(); await w.write(archivoPrueba()); await w.close();
+    R.guardar.carpeta = 'ok (' + carpeta.name + ')'; log('Escribí prueba-guardado.json en ' + carpeta.name);
+  } catch(e) { R.guardar.carpeta = e.name + ': ' + e.message; }
+  pintaGuardar();
+};
+function descargar(nombre, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); }
+$('#bDescarga').onclick = () => { try { descargar('prueba-guardado.json', archivoPrueba()); R.guardar.descarga = 'enviada (revisa Descargas)'; } catch(e) { R.guardar.descarga = e.message; } pintaGuardar(); };
+$('#bShareTest').onclick = async () => {
+  const f = archivoPrueba();
+  if (!navigator.canShare || !navigator.canShare({files:[f]})) { R.guardar.compartir = 'no permite compartir archivos'; pintaGuardar(); return; }
+  try { await navigator.share({files:[f], title:'Prueba Pico en vivo'}); R.guardar.compartir = 'ok'; } catch(e) { R.guardar.compartir = e.name + ': ' + e.message; }
+  pintaGuardar();
+};
+function pintaGuardar(){ kv('#kvGuardar', {'En una carpeta': R.guardar.carpeta || '—', 'Descarga': R.guardar.descarga || '—', 'Compartir': R.guardar.compartir || '—'});
+  est('#eGuardar', /^ok/.test(R.guardar.carpeta || '') ? true : (R.guardar.carpeta || R.guardar.descarga || R.guardar.compartir) ? 'esp' : '·'); informe(); }
+
+/* ---------- 10 · prueba larga ---------- */
+const KEYL = 'pev_larga_v1';
+var LG = null, ultGuardL = 0, confirmaL = false;
+function nuevaLarga(){ return {ini:Date.now(), fin:null, ult:{gps:null, banda:null}, n:{gps:0, banda:0}, huecos:{gps:[], banda:[]}, oculto:{s:0, veces:0, max:0}, bat:[], cubos:{}}; }
+function guardaLarga(forzar){ if (!LG) return; const t = Date.now(); if (!forzar && t - ultGuardL < 15000) return; ultGuardL = t;
+  try { localStorage.setItem(KEYL, JSON.stringify(LG)); } catch(e) { log('No pude guardar la prueba larga: ' + e.message); } }
+function eventoLarga(k, t){
+  if (!LG || LG.fin) return;
+  LG.n[k]++; const c = Math.floor((t - LG.ini)/300000); const cu = LG.cubos[c] || (LG.cubos[c] = {g:0, b:0}); cu[k === 'gps' ? 'g' : 'b']++;
+  const u = LG.ult[k]; if (u != null && t - u >= 60000) LG.huecos[k].push([Math.round((u - LG.ini)/1000), Math.round((t - u)/1000)]);
+  LG.ult[k] = t; if (t - ultGuardL >= 15000) { guardaLarga(true); pintaLarga(); }
+}
+function resumenLarga(){
+  if (!LG) return null;
+  const fin = LG.fin || Date.now(), durS = Math.max(1, (fin - LG.ini)/1000);
+  const h = k => { const hs = LG.huecos[k].slice();
+    if (LG.n[k] && LG.ult[k] != null && fin - LG.ult[k] >= 60000) hs.push([Math.round((LG.ult[k] - LG.ini)/1000), Math.round((fin - LG.ult[k])/1000)]);
+    const sin = hs.reduce((a, x) => a + x[1], 0);
+    return {datos: LG.n[k], huecosDe60sOMas: hs.length, huecoMaxS: hs.reduce((m, x) => Math.max(m, x[1]), 0), sinDatosMin: Math.round(sin/60), sinDatosPct: LG.n[k] ? Math.round(100*sin/durS) : null,
+      huecos: hs.slice(0, 40).map(x => Math.round(x[0]/60) + ' min: ' + x[1] + ' s')}; };
+  let caida = 0, tt = 0; for (let i = 1; i < LG.bat.length; i++){ const a = LG.bat[i-1], b = LG.bat[i]; if (!a[2] && !b[2]) { caida += a[1] - b[1]; tt += b[0] - a[0]; } }
+  return {empezo: new Date(LG.ini).toISOString(), terminada: !!LG.fin, horas: Math.round(durS/360)/10, gps: h('gps'), banda: h('banda'),
+    pantallaApagadaPct: Math.round(100*LG.oculto.s/durS), vecesApagada: LG.oculto.veces, apagadaMaxMin: Math.round(LG.oculto.max/60),
+    bateria: LG.bat.length ? {alEmpezar: LG.bat[0][1], ahora: LG.bat[LG.bat.length-1][1], pctPorHora: tt >= 1800 ? Math.round(caida/(tt/3600)*10)/10 : null, horasMedidas: Math.round(tt/360)/10} : null,
+    cada5min: Object.keys(LG.cubos).map(Number).sort((a, b) => a - b).slice(-400).map(k => [k*5, LG.cubos[k].g, LG.cubos[k].b])};
+}
+function pintaLarga(){
+  const r = resumenLarga(); if (!r) return;
+  kv('#kvLarga', {'Estado': r.terminada ? 'terminada' : 'midiendo', 'Horas': r.horas,
+    'GPS': r.gps.datos + ' puntos · ' + r.gps.huecosDe60sOMas + ' huecos ≥60 s (máx ' + r.gps.huecoMaxS + ' s)',
+    'Banda': r.banda.datos ? r.banda.datos + ' avisos · ' + r.banda.huecosDe60sOMas + ' huecos ≥60 s (máx ' + r.banda.huecoMaxS + ' s)' : 'sin datos',
+    'Pantalla apagada': r.pantallaApagadaPct + ' % del tiempo',
+    'Batería': r.bateria ? r.bateria.alEmpezar + ' → ' + r.bateria.ahora + ' %' + (r.bateria.pctPorHora != null ? ' · ' + r.bateria.pctPorHora + ' %/h' : ' · el gasto se calcula después de 30 min sin cargar') : '—'});
+  est('#eLarga', r.terminada ? true : 'esp');
+}
+$('#bLarga').onclick = () => {
+  if (LG && !LG.fin && !confirmaL) { confirmaL = true; $('#bLarga').textContent = 'Toca otra vez: borra la prueba en curso'; setTimeout(() => { confirmaL = false; $('#bLarga').textContent = 'Empezar de nuevo'; }, 5000); return; }
+  confirmaL = false; LG = nuevaLarga(); if (gpsId == null) $('#bGps').click();
+  if (window.__batPinta) window.__batPinta();
+  $('#bLarga').textContent = 'Empezar de nuevo'; $('#bLargaFin').disabled = false; guardaLarga(true); log('Prueba larga: empezó'); pintaLarga(); informe();
+};
+$('#bLargaFin').onclick = () => { if (!LG) return; if (window.__batPinta) window.__batPinta(); LG.fin = Date.now(); guardaLarga(true); $('#bLargaFin').disabled = true; log('Prueba larga: terminada'); pintaLarga(); informe(); };
+(function(){ let x = null; try { x = JSON.parse(localStorage.getItem(KEYL) || 'null'); } catch(e) {}
+  if (!x || !x.ini) return; LG = x;
+  if (!LG.fin) { $('#bLarga').textContent = 'Empezar de nuevo'; $('#bLargaFin').disabled = false;
+    log('Hay una prueba larga sin terminar (empezó ' + new Date(LG.ini).toLocaleTimeString('es-DO') + '). Enciende el GPS y la banda otra vez, o toca Terminar.'); }
+  pintaLarga(); })();
+
+/* ---------- informe ---------- */
+function informe(){
+  const r = JSON.parse(JSON.stringify(R)); if (r.gps) delete r.gps._ini;
+  r.minutosAbierta = Math.round((Date.now()-T0)/60000);
+  r.larga = resumenLarga();
+  $('#informe').value = JSON.stringify(r, null, 1);
+}
+$('#bCopiar').onclick = async () => { informe(); try { await navigator.clipboard.writeText($('#informe').value); log('Informe copiado'); }
+  catch(e) { $('#informe').select(); document.execCommand && document.execCommand('copy'); log('Copia manual: selecciona el texto (' + e.message + ')'); } };
+$('#bGuardarInf').onclick = async () => {
+  informe(); const nombre = 'informe-sensores_' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'-') + '.json';
+  const blob = new Blob([$('#informe').value], {type:'application/json'});
+  if (carpeta) { try { const fh = await carpeta.getFileHandle(nombre, {create:true}); const w = await fh.createWritable(); await w.write(blob); await w.close(); log('Informe guardado en ' + carpeta.name); return; } catch(e) { log('No pude guardar en la carpeta: ' + e.message); } }
+  descargar(nombre, blob); log('Informe descargado');
+};
+informe();
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw: ' + e.message));
+</script>
+</body>
+</html>
