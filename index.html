@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Pico en vivo · v0.1.1</title>
+<title>Pico en vivo · v0.1.2</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png">
 
@@ -71,14 +71,14 @@ body.sinRuta #chips, body.sinRuta main{display:none}
 <body class="sinRuta">
 <div id="cargaRuta" hidden>
   <h1>Pico en vivo</h1>
-  <div class="sub">v0.1.1 · primera vez en este teléfono</div>
+  <div class="sub">v0.1.2 · primera vez en este teléfono</div>
   <div class="card">
     <h2>Carga tu archivo de ruta</h2>
     <div class="meta">Esta página no trae tus trillos. Elige <b>datos.json</b> en <b>MEGA › FORJA › PicoEnVivo › dev</b> (en el teléfono: <b>FORJA/PicoEnVivo/dev</b>). Queda guardado en este Chrome; no se envía a ningún lado.</div>
     <input type="file" id="fRuta">
     <div id="errRuta"></div>
   </div>
-  <div class="meta"><a href="sensores.html" style="color:var(--acc)">Prueba de sensores</a></div>
+  <div class="meta"><a href="escaleras.html" style="color:var(--acc)">Escaleras</a> · <a href="sensores.html" style="color:var(--acc)">Prueba de sensores</a></div>
 </div>
 <header id="chips">
   <span class="chip" id="cGps">GPS —</span>
@@ -90,7 +90,7 @@ body.sinRuta #chips, body.sinRuta main{display:none}
 
 <section id="pIni">
   <h1>Pico en vivo</h1>
-  <div class="sub">v0.1.1 · Trillo Resolí · funciona sin internet</div>
+  <div class="sub">v0.1.2 · Trillo Resolí · funciona sin internet</div>
 
   <div class="card" id="cardReanudar" hidden>
     <h2>Hay una sesión sin terminar</h2>
@@ -132,7 +132,7 @@ body.sinRuta #chips, body.sinRuta main{display:none}
   </div>
 
   <button class="pri grande" id="bEmpezar">Empezar</button>
-  <div class="meta pie" id="pieRuta">Ruta: <span id="rutaInfo"></span> · <button id="bCambiarRuta">Cambiar archivo</button> · <a href="sensores.html">Prueba de sensores</a></div>
+  <div class="meta pie" id="pieRuta">Ruta: <span id="rutaInfo"></span> · <button id="bCambiarRuta">Cambiar archivo</button> · <a href="escaleras.html">Escaleras</a> · <a href="sensores.html">Prueba de sensores</a></div>
   <div class="meta pie">Durante la sesión deja esta página abierta y la pantalla encendida (usa «Pantalla tenue» para gastar menos). Si el GPS falla, marca arriba y abajo con el botón grande.</div>
 </section>
 

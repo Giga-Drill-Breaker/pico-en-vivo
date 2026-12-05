@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · Escaleras</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff;--nar:#ff9f43}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button.sel{outline:2px solid var(--acc)}
+button:disabled{opacity:.45}
+.grande{display:block;width:100%;font-size:20px;padding:16px;margin:10px 0}
+.seg{display:flex;gap:8px}.seg button{flex:1}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+input[type=number],input[type=text],select{background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px}
+input[type=number]{width:84px}
+label.chk{justify-content:flex-start}
+label.chk input{width:22px;height:22px}
+#chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#000;border-bottom:1px solid #15171c}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}
+.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.esp{border-color:#6b5520;color:var(--esp)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+.fc{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.fcnum{font-size:64px;font-weight:800;line-height:1}
+.zona{font-size:18px;font-weight:700}
+.datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.datos div{background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:12px;color:var(--mut)}
+.datos b{display:block;font-size:20px;color:var(--txt)}
+#bMarca{display:block;width:100%;min-height:34vh;font-size:30px;font-weight:800;border-radius:16px;margin:10px 0;border:0}
+#bMarca.arriba{background:#1f4f8f;color:#fff}
+#bMarca.abajo{background:#1f6b4a;color:#fff}
+#bMarca small{display:block;font-size:15px;font-weight:500;margin-top:6px;opacity:.85}
+.lugar{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px 44px;gap:6px;align-items:center;margin:4px 0}
+.lugar input{width:100%}
+.lugar button{min-height:40px;padding:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:4px 3px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
+.panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header id="chips">
+  <span class="chip" id="cBanda">Banda —</span>
+  <span class="chip" id="cPant">Pantalla —</span>
+  <span class="chip" id="cBat">Batería —</span>
+  <span class="chip" id="cMet">Metrónomo —</span>
+</header>
+<main>
+
+<section id="pIni">
+  <h1>Escaleras</h1>
+  <div class="sub">Pico en vivo · escaleras v1 · funciona sin internet · <a href="./">volver a Pico en vivo</a></div>
+
+  <div class="card" id="cardReanudar" hidden>
+    <h2>Hay una sesión sin terminar</h2>
+    <div class="meta" id="txtReanudar"></div>
+    <div class="row"><button class="pri" id="bReanudar">Reanudar</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Escalera</h2>
+    <select id="selLugar" style="width:100%"></select>
+    <div class="meta" id="txtLugar" style="margin-top:6px"></div>
+    <div class="row"><button id="bEditLugares">Editar escaleras</button></div>
+    <div class="panel" id="panLugares" hidden>
+      <div class="meta">Nombre · escalones · cm por escalón. Los metros se calculan solos.</div>
+      <div id="listaLugares"></div>
+      <div class="row"><button id="bNuevoLugar">＋ Agregar escalera</button><button class="pri" id="bListoLugares">Listo</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sesión</h2>
+    <div class="seg" id="segTipo"><button data-tipo="fija">Prueba fija</button><button data-tipo="control">Control por pulso</button></div>
+    <div class="meta" id="txtTipo" style="margin-top:6px"></div>
+    <label>Carga <span><input type="number" id="iCarga" min="0" max="100" step="1"> lb</span></label>
+    <label>Duración <span><input type="number" id="iDur" min="5" max="180" step="5"> min</span></label>
+    <label>Metrónomo (escalones por minuto) <input type="number" id="iBpm" min="30" max="90" step="1"></label>
+    <div class="meta" id="txtRitmo"></div>
+    <label class="chk"><input type="checkbox" id="iMetBaja"> Metrónomo también al bajar</label>
+  </div>
+
+  <div class="card">
+    <h2>Pulso</h2>
+    <label>Techo (avisa si lo pasas 60 s) <input type="number" id="iTecho" min="110" max="190"></label>
+    <label>Piso del control por pulso <input type="number" id="iPiso" min="100" max="180"></label>
+    <div class="meta">Zonas: bajo Z2 &lt;134 · Z2 134–149 · Z3 149–159 · Z4 159–167 · Z5 ≥167.</div>
+    <div class="row"><button id="bBanda">Conectar banda (H9 o H10)</button><span class="zona" id="fcIni">— ppm</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Avisos de voz</h2>
+    <div id="listaVoz"></div>
+    <label>Beber cada <span><input type="number" id="iBeber" min="5" max="90"> min</span></label>
+    <div class="row"><button id="bProbarVoz">Probar voz</button></div>
+  </div>
+
+  <button class="pri grande" id="bEmpezar">Empezar (estás abajo)</button>
+  <div class="meta">Toca el botón grande al llegar arriba y al llegar abajo. La pantalla se queda encendida.</div>
+</section>
+
+<section id="pVivo" hidden>
+  <div class="card">
+    <div class="fc"><span class="fcnum" id="fcNum">—</span><span class="zona" id="fcZona">sin banda</span></div>
+    <div class="datos">
+      <div>Subidas<b id="dSub">0</b></div>
+      <div>Tiempo<b id="dTiempo">0:00</b></div>
+      <div>Metros ↑<b id="dM">0</b></div>
+      <div>Metrónomo<b id="dBpm">—</b></div>
+      <div>Golpe<b id="dGolpe">—</b></div>
+      <div>Esta fase<b id="dFase">0:00</b></div>
+    </div>
+    <div class="meta" id="txtUlt" style="margin-top:6px"></div>
+  </div>
+  <button id="bMarca" class="arriba">Llegué ARRIBA<small id="txtMarca">subida 1</small></button>
+  <div class="row">
+    <button id="bDeshacer">Deshacer</button>
+    <button id="bMetMenos">− 2</button><button id="bMetMas">+ 2</button>
+    <button id="bMetPausa">Pausar metrónomo</button>
+    <button class="peligro" id="bTerminar">Terminar</button>
+  </div>
+  <div class="panel" id="panTerminar" hidden>¿Terminar la sesión?
+    <div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">Seguir</button></div>
+  </div>
+  <div class="meta" id="txtEquiv" style="margin-top:8px"></div>
+</section>
+
+<section id="pFin" hidden>
+  <h1>Resumen</h1>
+  <pre id="resumen"></pre>
+  <div style="overflow-x:auto"><table id="tabla"></table></div>
+  <div class="row">
+    <button class="pri" id="bGuardar">Guardar archivo</button>
+    <button id="bCopiar">Copiar resumen</button>
+  </div>
+  <div class="meta" id="tGuardar"></div>
+  <div class="row"><button id="bNueva">Nueva sesión</button></div>
+  <div class="panel" id="panNueva" hidden>Esto borra del teléfono la sesión guardada. ¿Ya guardaste el archivo o copiaste el resumen?
+    <div class="row"><button class="peligro" id="bNuevaSi">Sí, empezar otra</button><button id="bNuevaNo">No</button></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ===== constantes ===== */
+const $ = s => document.querySelector(s);
+const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
+const KEY = 'pev_esc_sesion_v1', KEYCFG = 'pev_esc_cfg_v1', KEYLUG = 'pev_esc_lugares_v1';
+const ZONAS = [[0,134,'Bajo Z2','#8a8f9c'],[134,149,'Z2','#3ecf8e'],[149,159,'Z3','#f5c04a'],[159,167,'Z4','#ff9f43'],[167,999,'Z5','#ff6b6b']];
+/* D+ acumulado de La Ciénaga hasta cada punto (ruta Ciénaga → Cima → Tetero) */
+const PICO = [['Los Tablones',245],['La Cotorra',706],['La Laguna',965],['El Cruce',1095],['Arrepentimiento',1403],['Agüita Fría',1699],
+  ['La Compartición',1848],['Valle de Lilís',2370],['Cima',2502]];
+const PICO_MMIN = {11: 8.1, 13: 6.8};   /* m/min que pide el tramo más empinado */
+const LUGARES_DEF = [
+  {id:'edif', n:'Edificio (de 1 en 1)', esc:47, cm:16},
+  {id:'jpd', n:'Escalinata JPD', esc:101, cm:12.5},
+  {id:'gradas', n:'Gradas del anfiteatro', esc:9, cm:41},
+  {id:'lateral', n:'Escalera lateral', esc:16, cm:19}];
+const VOZ_DEF = [
+  ['zonas', 'Cambios de zona de pulso', true],
+  ['techo', 'Pulso sobre el techo', true],
+  ['beber', 'Beber', true],
+  ['mitad', 'Mitad y final del tiempo', true],
+  ['metro', 'Cambios del metrónomo', true],
+  ['subida', 'Número de subida y su tiempo', false],
+  ['bajada', 'Tiempo de cada bajada', false]];
+const CFG_DEF = {lugar:'edif', tipo:'fija', carga:16, dur:40, bpm:51, metBaja:false, techo:149, piso:140, beber:15,
+  voz: Object.fromEntries(VOZ_DEF.map(v => [v[0], v[2]]))};
+
+/* ===== utilidades ===== */
+const pad = n => String(n).padStart(2,'0');
+function mmss(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
+function hora(t){ const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fecha(t){ const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function hablarDur(s){ s = Math.round(s); const m = Math.floor(s/60), x = s%60;
+  if (m >= 10) return m + ' minutos';
+  return [m ? m + (m === 1 ? ' minuto' : ' minutos') : '', x ? x + ' segundos' : ''].filter(Boolean).join(' ') || '0 segundos'; }
+const f1 = x => (Math.round(x*10)/10).toFixed(1).replace('.', ',');
+const f2 = x => (Math.round(x*100)/100).toFixed(2).replace('.', ',');
+function zonaDe(hr){ return ZONAS.find(z => hr >= z[0] && hr < z[1]) || ZONAS[0]; }
+function escH(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let toastT = null;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 3500); }
+function chip(id, txt, cls){ const el = $(id); el.textContent = txt; el.className = 'chip' + (cls ? ' ' + cls : ''); }
+
+/* ===== ajustes ===== */
+function leerJSON(k, def){ try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? def : v; } catch(e) { return def; } }
+function guardarJSON(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e) { return false; } }
+let cfg = Object.assign({}, CFG_DEF, leerJSON(KEYCFG, {}));
+cfg.voz = Object.assign({}, CFG_DEF.voz, cfg.voz || {});
+let lugares = leerJSON(KEYLUG, null);
+if (!Array.isArray(lugares) || !lugares.length) lugares = LUGARES_DEF.map(x => Object.assign({}, x));
+const mDe = l => Math.round(l.esc * l.cm) / 100;
+const lugarAct = () => lugares.find(l => l.id === cfg.lugar) || lugares[0];
+function guardarCfg(){ guardarJSON(KEYCFG, cfg); }
+function guardarLugares(){ guardarJSON(KEYLUG, lugares); }
+
+function pintarIni(){
+  const sel = $('#selLugar');
+  sel.innerHTML = lugares.map(l => '<option value="' + escH(l.id) + '">' + escH(l.n) + ' · ' + f2(mDe(l)) + ' m</option>').join('');
+  if (!lugares.some(l => l.id === cfg.lugar)) cfg.lugar = lugares[0].id;
+  sel.value = cfg.lugar;
+  const l = lugarAct();
+  $('#txtLugar').textContent = l.esc + ' escalones × ' + l.cm + ' cm = ' + f2(mDe(l)) + ' m por subida.';
+  document.querySelectorAll('#segTipo button').forEach(b => b.classList.toggle('sel', b.dataset.tipo === cfg.tipo));
+  $('#txtTipo').textContent = cfg.tipo === 'fija'
+    ? 'El metrónomo no cambia solo. Sirve para comparar: FC media de las vueltas 5–15, siempre a la misma hora y con banda.'
+    : 'Después de cada subida: si su FC media pasó de ' + cfg.techo + ', el metrónomo baja 2; si dos subidas seguidas quedan bajo ' + cfg.piso + ', sube 2 (entre 30 y 90).';
+  $('#iCarga').value = cfg.carga; $('#iDur').value = cfg.dur; $('#iBpm').value = cfg.bpm; $('#iMetBaja').checked = !!cfg.metBaja;
+  $('#iTecho').value = cfg.techo; $('#iPiso').value = cfg.piso; $('#iBeber').value = cfg.beber;
+  const sub = l.esc * 60 / cfg.bpm;
+  $('#txtRitmo').textContent = 'A ' + cfg.bpm + '/min: ' + Math.round(sub) + ' s por subida = ' + f1(mDe(l) / sub * 60) + ' m/min (el Pico pide 8,1 en su tramo más empinado para 11 h y 6,8 para 13 h).';
+  $('#listaVoz').innerHTML = VOZ_DEF.map(v => '<label class="chk"><input type="checkbox" data-voz="' + v[0] + '"' + (cfg.voz[v[0]] ? ' checked' : '') + '> ' + v[1] + '</label>').join('');
+}
+function pintarLugares(){
+  $('#listaLugares').innerHTML = lugares.map((l, i) => '<div class="lugar">' +
+    '<input type="text" data-l="' + i + '|n" value="' + escH(l.n) + '" maxlength="40">' +
+    '<input type="number" data-l="' + i + '|esc" value="' + l.esc + '" min="1" max="2000" step="1">' +
+    '<input type="number" data-l="' + i + '|cm" value="' + l.cm + '" min="5" max="60" step="0.1">' +
+    '<button data-ldel="' + i + '"' + (lugares.length < 2 ? ' disabled' : '') + '>✕</button></div>').join('');
+}
+$('#selLugar').onchange = e => { cfg.lugar = e.target.value; guardarCfg(); pintarIni(); };
+$('#bEditLugares').onclick = () => { $('#panLugares').hidden = false; pintarLugares(); };
+$('#bListoLugares').onclick = () => { $('#panLugares').hidden = true; guardarLugares(); pintarIni(); };
+$('#bNuevoLugar').onclick = () => { lugares.push({id:'l' + Date.now().toString(36), n:'Escalera nueva', esc:20, cm:17}); guardarLugares(); pintarLugares(); pintarIni(); };
+$('#listaLugares').addEventListener('change', e => { const d = e.target.dataset.l; if (!d) return;
+  const [i, k] = d.split('|'), l = lugares[+i];
+  if (k === 'n') l.n = e.target.value.trim() || l.n;
+  else { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0) l[k] = k === 'esc' ? Math.round(v) : Math.round(v*10)/10; }
+  guardarLugares(); pintarLugares(); pintarIni(); });
+let borrarLug = null;
+$('#listaLugares').addEventListener('click', e => { const i = e.target.dataset.ldel; if (i === undefined || lugares.length < 2) return;
+  if (borrarLug !== i) { borrarLug = i; e.target.textContent = '¿Sí?'; setTimeout(() => { borrarLug = null; pintarLugares(); }, 4000); return; }
+  lugares.splice(+i, 1); borrarLug = null; guardarLugares(); pintarLugares(); pintarIni(); });
+document.querySelectorAll('#segTipo button').forEach(b => b.onclick = () => { cfg.tipo = b.dataset.tipo; guardarCfg(); pintarIni(); });
+[['#iCarga','carga',0,100],['#iDur','dur',5,180],['#iBpm','bpm',30,90],['#iTecho','techo',110,190],['#iPiso','piso',100,180],['#iBeber','beber',5,90]].forEach(([id,k,lo,hi]) =>
+  $(id).addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= lo && v <= hi) cfg[k] = v; guardarCfg(); pintarIni(); }));
+$('#iMetBaja').onchange = e => { cfg.metBaja = e.target.checked; guardarCfg(); };
+$('#listaVoz').addEventListener('change', e => { const k = e.target.dataset.voz; if (k) { cfg.voz[k] = e.target.checked; guardarCfg(); } });
+
+/* ===== voz ===== */
+let voz = null;
+function elegirVoz(){ if (!window.speechSynthesis) return; const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  voz = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang) && v.localService) || vs.find(v => v.localService) || vs[0] || null; }
+if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function decir(texto, tipo){
+  if (S) S.avisos.push([ahora(), tipo || '', texto]);
+  toast(texto);
+  const c = S ? S.cfg : cfg;
+  if (tipo && !c.voz[tipo]) return;
+  if (!window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; speechSynthesis.speak(u); } catch(e) {}
+}
+$('#bProbarVoz').onclick = () => { elegirVoz(); const s = S; S = null; decir('Prueba de voz. Pulso en zona 2.'); S = s; };
+
+/* ===== metrónomo (Web Audio, programado por adelantado) ===== */
+let actx = null, metOn = false, metNext = 0, metN = 0, metTimer = null, metPausado = false;
+function audio(){ if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { actx = null; } } if (actx && actx.state === 'suspended') actx.resume(); return actx; }
+function tono(t, f, dur, vol){ const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain();
+  o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02); }
+function bpmAct(){ return S ? S.bpm : cfg.bpm; }
+function metProgramar(){
+  const a = audio(); if (!a || !metOn) return;
+  while (metNext < a.currentTime + 0.15) {
+    metN++;
+    const acento = metN % 10 === 0;
+    tono(metNext, acento ? 1320 : 880, acento ? 0.09 : 0.05, acento ? 0.5 : 0.32);
+    metNext += 60 / bpmAct();
+  }
+  $('#dGolpe').textContent = metN;
+}
+function metEmpezar(){ const a = audio(); metN = 0; if (!a) { chip('#cMet', 'Metrónomo: sin audio', 'mal'); return; }
+  metOn = true; metNext = a.currentTime + 0.1; clearInterval(metTimer); metTimer = setInterval(metProgramar, 25); metProgramar(); pintarMet(); }
+function metParar(){ metOn = false; clearInterval(metTimer); metTimer = null; pintarMet(); }
+function metDebeSonar(){ return S && !S.fin && !metPausado && (S.estado === 'sube' || S.cfg.metBaja); }
+function metSync(reinicio){ if (metDebeSonar()) { if (!metOn || reinicio) metEmpezar(); } else metParar(); }
+function pintarMet(){ chip('#cMet', metPausado ? 'Metrónomo en pausa' : metOn ? 'Metrónomo ' + bpmAct() + '/min' : 'Metrónomo en silencio', metPausado ? 'esp' : metOn ? 'ok' : '');
+  $('#dBpm').textContent = S ? S.bpm : cfg.bpm; $('#bMetPausa').textContent = metPausado ? 'Seguir metrónomo' : 'Pausar metrónomo'; if (!metOn) $('#dGolpe').textContent = '—'; }
+function cambiarBpm(d, motivo){
+  if (!S) return; const nuevo = Math.max(30, Math.min(90, S.bpm + d)); if (nuevo === S.bpm) return;
+  S.bpm = nuevo; S.bpmLog.push([ahora(), nuevo, motivo]); pintarMet(); guardarLocal();
+  decir('Metrónomo a ' + nuevo + '.' + (motivo === 'techo' ? ' La subida pasó el techo.' : motivo === 'piso' ? ' Dos subidas bajo el piso.' : ''), 'metro');
+}
+$('#bMetMenos').onclick = () => cambiarBpm(-2, 'manual');
+$('#bMetMas').onclick = () => cambiarBpm(2, 'manual');
+$('#bMetPausa').onclick = () => { metPausado = !metPausado; metSync(false); pintarMet(); };
+
+/* ===== banda (H9 / H10: perfil estándar de pulso) ===== */
+let dev = null, hrUlt = null, hrT = 0, batBanda = null;
+const hrBuf = [], rrBuf = [];
+function onHRData(hr, rrs, t){
+  hrUlt = hr; hrT = t;
+  if (S && !S.fin) { S.hr.push([t, hr]); rrs.forEach(r => S.rr.push([t, r])); S.diag.latidos += rrs.length; }
+  hrBuf.push([t, hr]); while (hrBuf.length && t - hrBuf[0][0] > 90000) hrBuf.shift();
+  pintarFC();
+}
+function onHR(ev){ const dv = ev.target.value, fl = dv.getUint8(0); let i = 1;
+  const hr = (fl & 1) ? dv.getUint16(i, true) : dv.getUint8(i); i += (fl & 1) ? 2 : 1;
+  if (fl & 0x08) i += 2;
+  const rrs = []; if (fl & 0x10) while (i + 1 < dv.byteLength) { rrs.push(Math.round(dv.getUint16(i, true) / 1024 * 1000)); i += 2; }
+  onHRData(hr, rrs, ahora()); }
+async function enlazar(){ const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService('heart_rate');
+  const ch = await svc.getCharacteristic('heart_rate_measurement'); ch.addEventListener('characteristicvaluechanged', onHR); await ch.startNotifications();
+  try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); batBanda = (await b.readValue()).getUint8(0); } catch(e) {}
+  chip('#cBanda', (dev.name || 'Banda').replace(/^Polar /, '') + (batBanda != null ? ' ' + batBanda + ' %' : ''), 'ok'); }
+async function conectarBanda(){
+  if (!navigator.bluetooth) { toast('Este navegador no tiene Bluetooth.'); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    dev.addEventListener('gattserverdisconnected', async () => {
+      chip('#cBanda', 'Banda desconectada', 'mal'); if (S && !S.fin) { S.diag.desconexiones++; decir('Banda desconectada.'); }
+      for (let n = 1; n <= 5; n++) { try { await new Promise(r => setTimeout(r, 2000)); await enlazar(); if (S && !S.fin) decir('Banda conectada otra vez.'); return; } catch(e) {} }
+    });
+    await enlazar();
+  } catch(e) { if (e.name !== 'NotFoundError') toast('Banda: ' + e.message); }
+}
+$('#bBanda').onclick = conectarBanda;
+function pintarFC(){
+  const vivo = hrUlt && ahora() - hrT < 5000;
+  const z = vivo ? zonaDe(hrUlt) : null;
+  $('#fcIni').textContent = vivo ? hrUlt + ' ppm' : '— ppm';
+  $('#fcNum').textContent = vivo ? hrUlt : '—'; $('#fcNum').style.color = z ? z[3] : '';
+  $('#fcZona').textContent = vivo ? z[2] : (dev ? 'sin latidos' : 'sin banda'); $('#fcZona').style.color = z ? z[3] : '';
+}
+
+/* ===== pantalla encendida y batería ===== */
+let wl = null;
+async function pedirWake(){ if (!navigator.wakeLock) { chip('#cPant', 'Pantalla: sin API', 'mal'); return; }
+  try { wl = await navigator.wakeLock.request('screen'); chip('#cPant', 'Pantalla fija', 'ok'); wl.addEventListener('release', () => chip('#cPant', 'Pantalla libre', 'esp')); }
+  catch(e) { chip('#cPant', 'Pantalla: ' + e.name, 'mal'); } }
+let ocultaDesde = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ocultaDesde = ahora(); guardarLocal(); return; }
+  if (S && !S.fin) { if (ocultaDesde) S.diag.oculto.push([ocultaDesde, Math.round((ahora() - ocultaDesde)/1000)]); pedirWake(); metSync(true); }
+  ocultaDesde = null;
+});
+let bat = null;
+if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; const p = () => { chip('#cBat', 'Batería ' + Math.round(b.level*100) + ' %', b.level < 0.2 ? 'mal' : '');
+  if (S && !S.fin) { const u = S.diag.bat[S.diag.bat.length-1], v = Math.round(b.level*100); if (!u || u[1] !== v) S.diag.bat.push([ahora(), v]); } };
+  b.addEventListener('levelchange', p); p(); }).catch(() => {});
+
+/* ===== sesión ===== */
+let S = null;
+function guardarLocal(){ if (S) guardarJSON(KEY, S); }
+function nuevaSesion(){
+  const l = lugarAct(), t = ahora();
+  return {app:'pico-escaleras', v:1, inicio:t, fin:null, estado:'sube', t0:t, bpm:cfg.bpm,
+    cfg: JSON.parse(JSON.stringify(cfg)), lugar:{n:l.n, esc:l.esc, cm:l.cm, m:mDe(l)},
+    marcas:[], bpmLog:[[t, cfg.bpm, 'inicio']], hr:[], rr:[], avisos:[],
+    diag:{latidos:0, desconexiones:0, oculto:[], bat:[]}, est:{ultBeber:t, mitad:false, final:false, techoDesde:null, techoAviso:0, zona:null, zonaDesde:t, zonaDicha:null, zonaAviso:0, bajas:0}};
+}
+/* vueltas: subida = de la salida (o la última llegada abajo) a «arriba»; bajada = de «arriba» a «abajo» */
+function vueltas(s){
+  const L = [], M = s.marcas; let t0 = s.inicio;
+  for (let i = 0; i < M.length; i += 2) {
+    const a = M[i], b = M[i+1];
+    const v = {n: i/2 + 1, t0, tA: a.t, sub: (a.t - t0)/1000, bpm: a.bpm};
+    if (b) { v.tB = b.t; v.baj = (b.t - a.t)/1000; t0 = b.t; }
+    L.push(v);
+  }
+  return L;
+}
+function fcEntre(s, a, b){ let n = 0, sum = 0, mx = 0; for (const [t, h] of s.hr) { if (t >= a && t < b) { n++; sum += h; if (h > mx) mx = h; } }
+  return n ? {avg: Math.round(sum/n), max: mx, n} : null; }
+function totalSubidas(s){ return Math.floor((s.marcas.length + 1) / 2); }
+function marcar(){
+  if (!S || S.fin) return;
+  const t = ahora(), ult = S.marcas[S.marcas.length-1];
+  if (ult && t - ult.t < 10000) { toast('Ya marcaste hace menos de 10 s.'); return; }
+  const tipo = S.estado === 'sube' ? 'arriba' : 'abajo';
+  S.marcas.push({t, tipo, bpm: S.bpm});
+  const V = vueltas(S), v = V[V.length-1];
+  if (tipo === 'arriba') {
+    S.estado = 'baja';
+    const fc = fcEntre(S, v.t0, v.tA);
+    if (S.cfg.voz.subida) decir('Subida ' + v.n + ': ' + hablarDur(v.sub) + '.' + (fc ? ' Pulso ' + fc.avg + '.' : ''), 'subida');
+    if (S.cfg.tipo === 'control' && fc) {
+      if (fc.avg > S.cfg.techo) { S.est.bajas = 0; cambiarBpm(-2, 'techo'); }
+      else if (fc.avg < S.cfg.piso) { S.est.bajas++; if (S.est.bajas >= 2) { S.est.bajas = 0; cambiarBpm(2, 'piso'); } }
+      else S.est.bajas = 0;
+    }
+  } else {
+    S.estado = 'sube';
+    if (S.cfg.voz.bajada) decir('Bajada en ' + hablarDur(v.baj) + '.', 'bajada');
+  }
+  metSync(true); guardarLocal(); pintarVivo();
+}
+function deshacer(){
+  if (!S || S.fin || !S.marcas.length) return;
+  const m = S.marcas.pop(); S.estado = m.tipo === 'arriba' ? 'sube' : 'baja';
+  toast('Deshecho: llegada ' + m.tipo + '.'); metSync(true); guardarLocal(); pintarVivo();
+}
+$('#bMarca').onclick = marcar;
+$('#bDeshacer').onclick = deshacer;
+
+/* cada segundo: avisos de pulso, beber, tiempo */
+function tick(){
+  if (!S || S.fin) return;
+  const t = ahora(), c = S.cfg, E = S.est, min = (t - S.inicio)/60000;
+  const vivo = hrUlt && t - hrT < 5000;
+  if (vivo) {
+    if (hrUlt > c.techo) { if (!E.techoDesde) E.techoDesde = t;
+      if (t - E.techoDesde >= 60000 && t - E.techoAviso >= 120000) { E.techoAviso = t; decir('Pulso sobre ' + c.techo + ' hace un minuto.', 'techo'); } }
+    else E.techoDesde = null;
+    const z = zonaDe(hrUlt)[2];
+    if (z !== E.zona) { E.zona = z; E.zonaDesde = t; }
+    else if (z !== E.zonaDicha && t - E.zonaDesde >= 20000 && t - E.zonaAviso >= 30000) {
+      const sube = E.zonaDicha && ZONAS.findIndex(x => x[2] === z) > ZONAS.findIndex(x => x[2] === E.zonaDicha);
+      const primera = !E.zonaDicha; E.zonaDicha = z; E.zonaAviso = t;
+      if (!primera) decir((sube ? 'Subiste a ' : 'Bajaste a ') + (z === 'Bajo Z2' ? 'debajo de zona 2' : 'zona ' + z.slice(1)) + '.', 'zonas');
+    }
+  }
+  if (c.beber && t - E.ultBeber >= c.beber * 60000) { E.ultBeber = t; decir('Toca beber.', 'beber'); }
+  if (!E.mitad && min >= c.dur / 2) { E.mitad = true; decir('Mitad del tiempo: ' + Math.round(c.dur/2) + ' minutos, ' + totalSubidas(S) + ' subidas.', 'mitad'); }
+  if (!E.final && min >= c.dur) { E.final = true; decir('Llegaste a los ' + c.dur + ' minutos. Termina esta vuelta y toca Terminar.', 'mitad'); }
+  if (!S._ultG || t - S._ultG >= 15000) { S._ultG = t; guardarLocal(); }
+  pintarVivo();
+}
+setInterval(tick, 1000);
+
+function pintarVivo(){
+  if (!S) return;
+  const t = ahora(), V = vueltas(S), n = totalSubidas(S), m = S.lugar.m;
+  const arriba = S.marcas.filter(x => x.tipo === 'arriba').length, abajo = S.marcas.length - arriba;
+  $('#dSub').textContent = arriba; $('#dTiempo').textContent = mmss((t - S.inicio)/1000);
+  $('#dM').textContent = Math.round(arriba * m);
+  const ini = S.marcas.length ? S.marcas[S.marcas.length-1].t : S.inicio;
+  $('#dFase').textContent = mmss((t - ini)/1000);
+  const b = $('#bMarca');
+  b.className = S.estado === 'sube' ? 'arriba' : 'abajo';
+  b.firstChild.textContent = S.estado === 'sube' ? 'Llegué ARRIBA' : 'Llegué ABAJO';
+  $('#txtMarca').textContent = S.estado === 'sube' ? 'subida ' + (arriba + 1) + (S.cfg.dur ? ' · objetivo ~' + objetivo(S) : '') : 'bajada ' + (abajo + 1);
+  const u = V.filter(v => v.tA)[arriba - 1];
+  if (u) { const fc = fcEntre(S, u.t0, u.tA);
+    $('#txtUlt').textContent = 'Última subida: ' + mmss(u.sub) + ' · ' + f1(m / u.sub * 60) + ' m/min' + (fc ? ' · FC ' + fc.avg + '/' + fc.max : '') + (u.baj ? ' · bajada ' + mmss(u.baj) : ''); }
+  else $('#txtUlt').textContent = 'Sube al ritmo del metrónomo: un escalón por golpe.';
+  $('#txtEquiv').textContent = equivTxt(arriba * m);
+  pintarFC(); pintarMet();
+}
+function objetivo(s){ const sub = s.lugar.esc * 60 / s.cfg.bpm, baj = sub * 0.75; return Math.max(1, Math.floor(s.cfg.dur * 60 / (sub + baj))); }
+function equivTxt(up){
+  if (up <= 0) return '';
+  let i = PICO.findIndex(p => p[1] > up);
+  if (i === -1) return 'Subiste ' + Math.round(up) + ' m: más que La Ciénaga → Cima (+2.502 m).';
+  const prev = i ? PICO[i-1] : ['La Ciénaga', 0], sig = PICO[i];
+  return 'Subiste ' + Math.round(up) + ' m: equivale a La Ciénaga → ' + (i ? prev[0] + ' y ' : '') + Math.round(100 * (up - prev[1]) / (sig[1] - prev[1])) + ' % del tramo hacia ' + sig[0] + ' (faltan ' + Math.round(sig[1] - up) + ' m).';
+}
+
+/* ===== empezar, reanudar, terminar ===== */
+function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#' + x).hidden = x !== id); window.scrollTo(0, 0); }
+$('#bEmpezar').onclick = () => {
+  audio(); elegirVoz();
+  S = nuevaSesion(); guardarLocal(); mostrar('pVivo'); pedirWake();
+  decir('Empieza. ' + S.lugar.n + ', metrónomo a ' + S.bpm + '.');
+  metSync(true); pintarVivo();
+};
+$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; audio(); mostrar('pVivo'); pedirWake(); metSync(true); pintarVivo();
+  decir('Sesión reanudada. Si usas la banda, conéctala otra vez desde la pantalla de inicio.'); };
+$('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
+$('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
+$('#bTermSi').onclick = () => { if (!S) return; S.fin = ahora(); metParar(); try { wl && wl.release(); } catch(e) {}
+  $('#panTerminar').hidden = true; guardarLocal(); mostrarFin(); };
+
+/* ===== resumen ===== */
+function calcular(s){
+  const V = vueltas(s), fin = s.fin || ahora(), m = s.lugar.m;
+  const comp = V.filter(v => v.tA);
+  comp.forEach(v => { v.fcSub = fcEntre(s, v.t0, v.tA); v.fcV = v.tB ? fcEntre(s, v.t0, v.tB) : null; v.mmin = m / v.sub * 60; });
+  const sel = comp.filter(v => v.n >= 5 && v.n <= 15 && v.tB);
+  let marc = null;
+  if (sel.length) { const a = sel[0].t0, b = sel[sel.length-1].tB, fc = fcEntre(s, a, b);
+    if (fc) marc = {fc: fc.avg, de: sel[0].n, a: sel[sel.length-1].n, sVuelta: Math.round((b - a)/1000/sel.length)}; }
+  const llenas = comp.filter(v => v.tB), mitad = Math.floor(llenas.length / 2);
+  const tramo = L => { if (!L.length) return null; const fc = fcEntre(s, L[0].t0, L[L.length-1].tB); return fc ? {fc: fc.avg, s: Math.round((L[L.length-1].tB - L[0].t0)/1000/L.length), de: L[0].n, a: L[L.length-1].n} : null; };
+  const zonas = ZONAS.map(z => [z[2], 0]);
+  for (let i = 1; i < s.hr.length; i++) { const dt = (s.hr[i][0] - s.hr[i-1][0])/1000; if (dt > 0 && dt < 10) zonas[ZONAS.indexOf(zonaDe(s.hr[i-1][1]))][1] += dt; }
+  const fcT = fcEntre(s, s.inicio, fin + 1);
+  return {V: comp, n: comp.length, bajadas: llenas.length, up: comp.length * m, dn: llenas.length * m, dur: (fin - s.inicio)/1000,
+    mmin: comp.length ? m / (comp.reduce((a, v) => a + v.sub, 0) / comp.length) * 60 : null,
+    subMed: comp.length ? comp.reduce((a, v) => a + v.sub, 0) / comp.length : null,
+    bajMed: llenas.length ? llenas.reduce((a, v) => a + v.baj, 0) / llenas.length : null,
+    marc, d1: mitad >= 2 ? tramo(llenas.slice(0, mitad)) : null, d2: mitad >= 2 ? tramo(llenas.slice(mitad)) : null, zonas, fc: fcT,
+    bpmIni: s.bpmLog[0][1], bpmFin: s.bpm, cambios: s.bpmLog.slice(1)};
+}
+function resumenTexto(){
+  const s = S, R = calcular(s), L = [];
+  L.push('Escaleras · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + ' · ' + s.lugar.n + ' (' + s.lugar.esc + ' × ' + s.lugar.cm + ' cm = ' + f2(s.lugar.m) + ' m) · ' + s.cfg.carga + ' lb');
+  L.push('Tipo: ' + (s.cfg.tipo === 'fija' ? 'prueba fija' : 'control por pulso') + ' · metrónomo ' + R.bpmIni + (R.bpmFin !== R.bpmIni ? ' → ' + R.bpmFin : '') + '/min · techo ' + s.cfg.techo + (s.cfg.tipo === 'control' ? ' · piso ' + s.cfg.piso : ''));
+  L.push('Tiempo ' + mmss(R.dur) + ' · ' + R.n + ' subidas · +' + Math.round(R.up) + ' / −' + Math.round(R.dn) + ' m');
+  if (R.subMed) L.push('Subida media ' + mmss(R.subMed) + ' (' + f1(R.mmin) + ' m/min; el Pico pide 8,1 para 11 h y 6,8 para 13 h)' + (R.bajMed ? ' · bajada media ' + mmss(R.bajMed) : ''));
+  L.push(R.marc ? 'Marcador (FC media de las vueltas ' + R.marc.de + '–' + R.marc.a + '): ' + R.marc.fc + ' · ' + R.marc.sVuelta + ' s por vuelta' + (R.marc.a < 15 ? ' (incompleto: faltaron vueltas hasta la 15)' : '') + (s.cfg.tipo === 'control' ? ' · ojo: con control por pulso no se compara con las pruebas fijas' : '')
+             : 'Marcador: sin datos (hacen falta banda y al menos 5 vueltas)');
+  if (R.d1 && R.d2) L.push('Deriva: vueltas ' + R.d1.de + '–' + R.d1.a + ' FC ' + R.d1.fc + ' a ' + R.d1.s + ' s/vuelta · vueltas ' + R.d2.de + '–' + R.d2.a + ' FC ' + R.d2.fc + ' a ' + R.d2.s + ' s/vuelta');
+  if (R.fc) L.push('Pulso: media ' + R.fc.avg + ' · máx ' + R.fc.max + ' · ' + R.zonas.filter(z => z[1] >= 30).map(z => z[0] + ' ' + mmss(z[1])).join(' · '));
+  if (R.cambios.length) L.push('Metrónomo: ' + R.cambios.map(c => mmss((c[0] - s.inicio)/1000) + ' → ' + c[1] + ' (' + c[2] + ')').join(' · '));
+  L.push(equivTxt(R.up));
+  const ocu = s.diag.oculto.reduce((a, x) => a + x[1], 0), b = s.diag.bat;
+  L.push('Diagnóstico: latidos ' + s.diag.latidos + ' · desconexiones ' + s.diag.desconexiones + ' · pantalla apagada ' + mmss(ocu) + (b.length >= 2 ? ' · batería ' + b[0][1] + '→' + b[b.length-1][1] + ' %' : ''));
+  return L.join('\n');
+}
+function pintarTabla(){
+  const R = calcular(S);
+  $('#tabla').innerHTML = '<tr><th>#</th><th>Subida</th><th>m/min</th><th>FC sub.</th><th>Bajada</th><th>Metr.</th></tr>' +
+    R.V.map(v => '<tr><td>' + v.n + '</td><td>' + mmss(v.sub) + '</td><td>' + f1(v.mmin) + '</td><td>' + (v.fcSub ? v.fcSub.avg + '/' + v.fcSub.max : '—') +
+      '</td><td>' + (v.baj != null ? mmss(v.baj) : '—') + '</td><td>' + (v.bpm || '') + '</td></tr>').join('');
+}
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla(); }
+function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-escaleras_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
+function blob(){ return new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type:'application/json'}); }
+function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('#bGuardar').onclick = async () => {
+  const nombre = nombreArchivo(), b = blob();
+  if (window.showDirectoryPicker) { try {
+      const dir = await showDirectoryPicker({mode:'readwrite', id:'pico-en-vivo'});
+      const fh = await dir.getFileHandle(nombre, {create:true}); const w = await fh.createWritable(); await w.write(b); await w.close();
+      $('#tGuardar').textContent = 'Guardado en ' + dir.name + ': ' + nombre; return; }
+    catch(e) { if (e.name === 'AbortError') return; } }
+  descargar(nombre, b); $('#tGuardar').textContent = 'Descargado: ' + nombre + ' (Descargas). Pásalo a MEGA › FORJA › PicoEnVivo.';
+};
+$('#bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(resumenTexto()); $('#tGuardar').textContent = 'Resumen copiado: pégalo en el chat.'; }
+  catch(e) { const r = document.createRange(); r.selectNodeContents($('#resumen')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
+$('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
+$('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; arranque(); };
+
+/* ===== arranque ===== */
+function arranque(){
+  pintarIni(); mostrar('pIni'); pintarMet();
+  const s = leerJSON(KEY, null);
+  if (s && s.app === 'pico-escaleras' && !s.fin) { $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = 'Empezó ' + fecha(s.inicio) + ' a las ' + hora(s.inicio) + ' · ' + totalSubidas(s) + ' subidas.'; }
+  else if (s && s.app === 'pico-escaleras' && s.fin) { S = s; mostrarFin(); }
+  else $('#cardReanudar').hidden = true;
+}
+arranque();
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__esc = {onHRData, tick, marcar, deshacer, calcular, resumenTexto, vueltas: () => S && vueltas(S), get S(){ return S; }, get metOn(){ return metOn; }, objetivo, equivTxt, cambiarBpm};
+</script>
+</body>
+</html>
