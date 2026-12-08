@@ -113,6 +113,14 @@ textarea{width:100%;height:160px;background:#0b0c10;color:var(--txt);border:1px 
 </div>
 
 <div class="card">
+  <h2><span class="est" id="eH10">·</span>11 · H10: ECG y acelerómetro</h2>
+  <div class="meta">Solo con la <b>H10</b>. Primero conecta la banda en la tarjeta 3; después toca <b>Grabar 2 min</b> quieto, sentado y respirando normal. Comprueba que tu teléfono recibe el ECG (130 por segundo) y el acelerómetro (50 por segundo) y estima tu respiración. Experimental.</div>
+  <div class="row"><button class="pri" id="bH10" disabled>Grabar 2 min</button><button id="bH10Fin" disabled>Parar</button><button id="bH10Guardar" disabled>Guardar ECG y acelerómetro</button></div>
+  <svg id="ecgVista" viewBox="0 0 340 80" style="width:100%;height:auto;background:#0b0c10;border:1px solid #262a33;border-radius:8px;margin-top:8px"></svg>
+  <div class="kv" id="kvH10"></div>
+</div>
+
+<div class="card">
   <h2>Informe</h2>
   <div class="row"><button class="pri" id="bCopiar">Copiar informe</button><button id="bGuardarInf">Guardar informe</button></div>
   <textarea id="informe" readonly></textarea>
@@ -120,11 +128,12 @@ textarea{width:100%;height:160px;background:#0b0c10;color:var(--txt);border:1px 
 </div>
 </main>
 
+<script src="lib-h10.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
 const T0 = Date.now();
-const R = {version:'prueba-sensores v1.1', inicio:new Date(T0).toISOString(), donde:{}, gps:{}, banda:{}, pantalla:{}, voz:{}, avisos:{}, fondo:{eventos:[]}, bateria:{}, guardar:{}, errores:[]};
+const R = {version:'prueba-sensores v1.2', inicio:new Date(T0).toISOString(), donde:{}, gps:{}, banda:{}, pantalla:{}, voz:{}, avisos:{}, fondo:{eventos:[]}, bateria:{}, guardar:{}, h10:{}, errores:[]};
 const L = [];
 function log(t){ const s = new Date().toLocaleTimeString('es-DO') + '  ' + t; L.push(s); $('#log').textContent = L.slice(-40).join('\n'); }
 function kv(id, obj){ $(id).innerHTML = Object.entries(obj).map(([k,v]) => '<b>'+k+'</b><span>'+v+'</span>').join(''); }
@@ -236,19 +245,20 @@ function pintaBle(){
   est('#eBle', rrs.length >= 20 ? true : 'esp');
   informe();
 }
+let srvBanda = null;
 async function enlazarBanda(){
-  const srv = await dev.gatt.connect();
+  const srv = await dev.gatt.connect(); srvBanda = srv;
   const svc = await srv.getPrimaryService('heart_rate');
   chr = await svc.getCharacteristic('heart_rate_measurement');
   chr.addEventListener('characteristicvaluechanged', onHR);
   await chr.startNotifications();
   try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); bateriaBanda = (await b.readValue()).getUint8(0); } catch(e) {}
-  log('Banda conectada: ' + (dev.name || '?')); pintaBle();
+  log('Banda conectada: ' + (dev.name || '?')); pintaBle(); $('#bH10').disabled = !!h10On;
 }
 $('#bBle').onclick = async () => {
   if (!navigator.bluetooth) { R.banda.error = 'sin API'; est('#eBle', false); informe(); return; }
   try {
-    dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service', H10.PMD.svc]});
     dev.addEventListener('gattserverdisconnected', async () => {
       desconexiones++; log('Banda desconectada'); pintaBle();
       if ($('#bBleOff').disabled) return;
@@ -417,6 +427,61 @@ $('#bLargaFin').onclick = () => { if (!LG) return; if (window.__batPinta) window
   if (!LG.fin) { $('#bLarga').textContent = 'Empezar de nuevo'; $('#bLargaFin').disabled = false;
     log('Hay una prueba larga sin terminar (empezó ' + new Date(LG.ini).toLocaleTimeString('es-DO') + '). Enciende el GPS y la banda otra vez, o toca Terminar.'); }
   pintaLarga(); })();
+
+/* ---------- 11 · H10: ECG y acelerómetro (servicio PMD) ---------- */
+let h10On = null, h10T0 = 0, h10Fin = null, ecg = [], acc = [], h10Paq = {ecg:0, acc:0, comprimido:0, otro:0}, h10Resp = null, h10Timer = null;
+const H10_SEG = window.__h10Seg || 120, ACC_HZ = 50;
+function pintaH10(){
+  const seg = h10T0 ? ((h10Fin || Date.now()) - h10T0) / 1000 : 0;
+  const ne = ecg.reduce((a, p) => a + p[1].length, 0), na = acc.reduce((a, p) => a + p[1].length, 0);
+  R.h10 = Object.assign({}, R.h10, { segundos: Math.round(seg), paquetes: Object.assign({}, h10Paq), ecgMuestras: ne, ecgHz: seg > 5 ? Math.round(ne/seg) : null,
+    accMuestras: na, accHz: seg > 5 ? Math.round(na/seg) : null, respAcc: h10Resp ? h10Resp.rpm : null, respEje: h10Resp ? h10Resp.eje : null, respDudosa: h10Resp ? !!h10Resp.dudosa : null });
+  kv('#kvH10', {
+    'Estado': h10On ? 'grabando ' + Math.round(seg) + ' de ' + H10_SEG + ' s' : (R.h10.error ? '<span class="mal">' + R.h10.error + '</span>' : seg ? 'terminado' : '—'),
+    'ECG': ne + ' muestras' + (R.h10.ecgHz ? ' · ' + R.h10.ecgHz + ' por segundo (esperado 130)' : ''),
+    'Acelerómetro': na + ' muestras' + (R.h10.accHz ? ' · ' + R.h10.accHz + ' por segundo (esperado ' + ACC_HZ + ')' : ''),
+    'Paquetes': 'ECG ' + h10Paq.ecg + ' · acel. ' + h10Paq.acc + (h10Paq.comprimido ? ' · comprimidos ' + h10Paq.comprimido : '') + (h10Paq.otro ? ' · otros ' + h10Paq.otro : ''),
+    'Respiración (acelerómetro)': h10Resp ? h10Resp.rpm + ' /min' + (h10Resp.dudosa ? ' (dudosa)' : '') + ' · eje ' + h10Resp.eje : '—'
+  });
+  const ok = R.h10.ecgHz && Math.abs(R.h10.ecgHz - 130) <= 10 && R.h10.accHz && Math.abs(R.h10.accHz - ACC_HZ) <= 8;
+  est('#eH10', R.h10.error ? false : h10On ? 'esp' : seg ? !!ok : '·');
+  vistaEcg(); informe();
+}
+function vistaEcg(){ const ult = []; for (let i = ecg.length - 1; i >= 0 && ult.length < 390; i--) ult.unshift(...ecg[i][1]);
+  const v = ult.slice(-390); if (v.length < 10) { $('#ecgVista').innerHTML = ''; return; }
+  const lo = Math.min(...v), hi = Math.max(...v), y = x => 75 - 70 * (x - lo) / ((hi - lo) || 1);
+  $('#ecgVista').innerHTML = '<polyline fill="none" stroke="#3ecf8e" stroke-width="1.2" points="' + v.map((x, i) => (i * 340 / 390).toFixed(1) + ',' + y(x).toFixed(1)).join(' ') + '"/>'; }
+async function h10Parar(motivo){
+  if (!h10On) return; const c = h10On; h10On = null; h10Fin = Date.now(); clearInterval(h10Timer);
+  try { await c.parar(); } catch(e) {}
+  log('H10: grabación terminada (' + motivo + ')'); $('#bH10').disabled = !srvBanda; $('#bH10Fin').disabled = true; $('#bH10Guardar').disabled = !ecg.length && !acc.length; pintaH10();
+}
+$('#bH10').onclick = async () => {
+  if (!srvBanda) { log('Conecta la banda primero'); return; }
+  ecg = []; acc = []; h10Paq = {ecg:0, acc:0, comprimido:0, otro:0}; h10Resp = null; h10Fin = null; R.h10 = {}; h10T0 = Date.now();
+  $('#bH10').disabled = true; est('#eH10', 'esp');
+  try {
+    h10On = await H10.conectarPMD(srvBanda, {ecg:true, acc:true, accHz:ACC_HZ, accG:8}, p => {
+      const t = Date.now();
+      if (p.comprimido) h10Paq.comprimido++; else if (p.tipo === 'ecg' && !p.desconocido) { h10Paq.ecg++; ecg.push([t, p.muestras]); }
+      else if (p.tipo === 'acc' && !p.desconocido) { h10Paq.acc++; acc.push([t, p.muestras]); } else h10Paq.otro++;
+    });
+    R.h10.respuestas = h10On.respuestas.map(b => b.slice(0, 6).join(','));
+    log('H10: ECG y acelerómetro encendidos'); $('#bH10Fin').disabled = false;
+    h10Timer = setInterval(() => {
+      const seg = (Date.now() - h10T0) / 1000;
+      if (seg >= 25) { const xyz = []; acc.forEach(p => xyz.push(...p[1])); h10Resp = H10.respDesdeAcc(xyz, ACC_HZ, Math.min(60, seg)); }
+      pintaH10(); if (seg >= H10_SEG) h10Parar('2 min');
+    }, 1000);
+  } catch(e) { h10On = null; R.h10.error = e.message; log('H10: ' + e.message); $('#bH10').disabled = false; pintaH10(); }
+};
+$('#bH10Fin').onclick = () => h10Parar('a mano');
+$('#bH10Guardar').onclick = async () => {
+  const nombre = 'h10-ecg-acel_' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'-') + '.json';
+  const blob = new Blob([JSON.stringify({app:'prueba-sensores', tipo:'h10-pmd', banda: dev ? dev.name : null, inicio: h10T0, ecgHz:130, accHz:ACC_HZ, resumen: R.h10, ecg, acc})], {type:'application/json'});
+  if (carpeta) { try { const fh = await carpeta.getFileHandle(nombre, {create:true}); const w = await fh.createWritable(); await w.write(blob); await w.close(); log('ECG y acelerómetro guardados en ' + carpeta.name); return; } catch(e) { log('No pude guardar en la carpeta: ' + e.message); } }
+  descargar(nombre, blob); log('ECG y acelerómetro descargados: ' + nombre);
+};
 
 /* ---------- informe ---------- */
 function informe(){

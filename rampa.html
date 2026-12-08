@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · Rampa α1</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button:disabled{opacity:.45}
+.grande{display:block;width:100%;font-size:20px;padding:16px;margin:10px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+input[type=number],input[type=text]{background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px}
+input[type=number]{width:84px}
+label.chk{justify-content:flex-start} label.chk input{width:22px;height:22px}
+#chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#000;border-bottom:1px solid #15171c}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}
+.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.esp{border-color:#6b5520;color:var(--esp)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.big{background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.big small{display:block;color:var(--mut);font-size:12px}
+.big b{display:block;font-size:44px;line-height:1.1;font-weight:800}
+.datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.datos div{background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:12px;color:var(--mut)}
+.datos b{display:block;font-size:20px;color:var(--txt)}
+#fase{font-size:18px;font-weight:700;text-align:center;margin:6px 0}
+svg{width:100%;height:auto;background:#0b0c10;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:4px 3px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
+.panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
+a{color:var(--acc)}
+</style>
+<script src="lib-h10.js"></script>
+</head>
+<body>
+<header id="chips">
+  <span class="chip" id="cBanda">Banda —</span>
+  <span class="chip" id="cPant">Pantalla —</span>
+  <span class="chip" id="cBat">Batería —</span>
+</header>
+<main>
+
+<section id="pIni">
+  <h1>Rampa α1</h1>
+  <div class="sub">Pico en vivo · rampa v1 · busca tu primer umbral con la banda · <a href="./">volver a Pico en vivo</a></div>
+  <div class="card" id="cardReanudar" hidden>
+    <h2>Hay una rampa sin terminar</h2>
+    <div class="meta" id="txtReanudar"></div>
+    <div class="row"><button class="pri" id="bReanudar">Seguir esa rampa</button></div>
+  </div>
+  <div class="card">
+    <h2>1 · Banda</h2>
+    <div class="meta">H10 o H9 (perfil estándar de pulso). Humedece los electrodos. <b id="fcIni">— ppm</b></div>
+    <div class="row"><button id="bBanda">Conectar banda</button><button id="bProbarVoz">Probar voz</button></div>
+  </div>
+  <div class="card">
+    <h2>2 · Rampa</h2>
+    <label>Máquina o lugar <input type="text" id="iMaquina" style="width:180px"></label>
+    <label>Calentamiento (min) <input type="number" id="iCal" min="3" max="30"></label>
+    <label>Cada escalón (min) <input type="number" id="iEsc" min="2" max="6"></label>
+    <label>Parar al llegar a (ppm) <input type="number" id="iParar" min="130" max="195"></label>
+    <label>Techo de Z2 actual (para comparar) <input type="number" id="iTecho" min="110" max="190"></label>
+    <div class="meta">Descansado, sin hablar y respirando libre. En cada escalón la voz dice «sube un nivel»: sube lo justo para que el pulso suba unos 5–7 ppm. α1 se calcula cada 5 s con los últimos 2 min de latidos.</div>
+  </div>
+  <button class="pri grande" id="bEmpezar">Empezar calentamiento</button>
+  <div class="meta">Las ventanas con 3 % o más de artefactos no cuentan. La prueba vale si α1 cruza 0,75 y la relación pulso–α1 es clara; repítela otro día: si los dos resultados difieren más de 5 ppm, no es confiable.</div>
+</section>
+
+<section id="pVivo" hidden>
+  <div id="fase">Calentamiento</div>
+  <div class="grid">
+    <div class="big"><small>Pulso</small><b id="vHr">—</b></div>
+    <div class="big"><small>α1 (2 min)</small><b id="vA1">—</b></div>
+  </div>
+  <div class="datos">
+    <div>Próximo escalón<b id="vProx">—</b></div>
+    <div>Artefactos<b id="vArt">—</b></div>
+    <div>Respiración (RR)<b id="vResp">—</b></div>
+  </div>
+  <div class="datos">
+    <div>Tiempo<b id="vTiempo">0:00</b></div>
+    <div>Escalón<b id="vEsc">—</b></div>
+    <div>Latidos<b id="vLat">0</b></div>
+  </div>
+  <div class="card"><h2>α1 y pulso</h2><svg id="graf" viewBox="0 0 340 170"></svg>
+    <div class="meta">Verde: α1. Gris: pulso. Líneas punteadas: α1 0,75 y 0,5.</div></div>
+  <div class="row"><button id="bEscYa">Siguiente escalón ya</button><button class="peligro" id="bTerminar">Terminar rampa</button></div>
+  <div class="panel" id="panTerminar" hidden>¿Terminar la rampa ahora?<div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">No</button></div></div>
+</section>
+
+<section id="pFin" hidden>
+  <h1>Resultado de la rampa</h1>
+  <div class="card"><pre id="resumen"></pre></div>
+  <div class="card"><h2>α1 y pulso</h2><svg id="grafFin" viewBox="0 0 340 170"></svg></div>
+  <div class="card"><h2>Por escalón</h2><table id="tabla"></table></div>
+  <div class="row"><button class="pri" id="bGuardar">Guardar archivo</button><button id="bCopiar">Copiar resumen</button><button id="bNueva">Nueva rampa</button></div>
+  <div class="meta" id="tGuardar"></div>
+  <div class="panel" id="panNueva" hidden>Esto borra la rampa guardada en el teléfono (guarda el archivo antes).<div class="row"><button class="peligro" id="bNuevaSi">Sí, nueva</button><button id="bNuevaNo">No</button></div></div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
+const KEY = 'pev_rampa_sesion_v1', KEYCFG = 'pev_rampa_cfg_v1';
+const CFG_DEF = {maquina:'Escaladora', cal:10, esc:3, parar:165, techo:149};
+const pad = n => String(n).padStart(2,'0');
+function mmss(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
+function hora(t){ const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fecha(t){ const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+const f1 = x => (Math.round(x*10)/10).toFixed(1).replace('.', ',');
+const f2 = x => (Math.round(x*100)/100).toFixed(2).replace('.', ',');
+function leerJSON(k, d){ try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch(e) { return d; } }
+let toastT = null;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 4000); }
+function chip(sel, txt, cls){ const el = $(sel); el.textContent = txt; el.className = 'chip ' + (cls || ''); }
+function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0,0); }
+
+const cfg = Object.assign({}, CFG_DEF, leerJSON(KEYCFG, {}));
+function guardarCfg(){ try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} }
+function pintarIni(){ $('#iMaquina').value = cfg.maquina; $('#iCal').value = cfg.cal; $('#iEsc').value = cfg.esc; $('#iParar').value = cfg.parar; $('#iTecho').value = cfg.techo; }
+[['#iCal','cal',3,30],['#iEsc','esc',2,6],['#iParar','parar',130,195],['#iTecho','techo',110,190]].forEach(([id,k,lo,hi]) =>
+  $(id).addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= lo && v <= hi) cfg[k] = v; guardarCfg(); pintarIni(); }));
+$('#iMaquina').addEventListener('change', e => { cfg.maquina = e.target.value.slice(0, 40) || CFG_DEF.maquina; guardarCfg(); });
+
+/* ===== voz ===== */
+let voz = null;
+function elegirVoz(){ if (!window.speechSynthesis) return; const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  voz = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang) && v.localService) || vs.find(v => v.localService) || vs[0] || null; }
+if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function decir(texto){
+  if (S) S.avisos.push([ahora(), texto]);
+  toast(texto);
+  if (!window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; speechSynthesis.speak(u); } catch(e) {}
+}
+$('#bProbarVoz').onclick = () => { elegirVoz(); const s = S; S = null; decir('Prueba de voz. Sube un nivel.'); S = s; };
+let actx = null;
+function pitido(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.frequency.value = 1100; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3); } catch(e) {} }
+
+/* ===== banda ===== */
+let dev = null, hrUlt = null, hrT = 0, batBanda = null;
+function onHRData(hr, rrs, t){
+  hrUlt = hr; hrT = t;
+  if (S && !S.fin){ S.hr.push([t, hr]); rrs.forEach(r => S.rr.push([t, r])); S.diag.latidos += rrs.length; }
+  pintarFC();
+}
+function onHR(ev){ const dv = ev.target.value, fl = dv.getUint8(0); let i = 1;
+  const hr = (fl & 1) ? dv.getUint16(i, true) : dv.getUint8(i); i += (fl & 1) ? 2 : 1;
+  if (fl & 0x08) i += 2;
+  const rrs = []; if (fl & 0x10) while (i + 1 < dv.byteLength) { rrs.push(Math.round(dv.getUint16(i, true) / 1024 * 1000)); i += 2; }
+  onHRData(hr, rrs, ahora()); }
+async function enlazar(){ const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService('heart_rate');
+  const ch = await svc.getCharacteristic('heart_rate_measurement'); ch.addEventListener('characteristicvaluechanged', onHR); await ch.startNotifications();
+  try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); batBanda = (await b.readValue()).getUint8(0); } catch(e) {}
+  chip('#cBanda', (dev.name || 'Banda').replace(/^Polar /, '') + (batBanda != null ? ' ' + batBanda + ' %' : ''), 'ok'); }
+async function conectarBanda(){
+  if (!navigator.bluetooth) { toast('Este navegador no tiene Bluetooth.'); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    dev.addEventListener('gattserverdisconnected', async () => {
+      chip('#cBanda', 'Banda desconectada', 'mal'); if (S && !S.fin) { S.diag.desconexiones++; decir('Banda desconectada.'); }
+      for (let n = 1; n <= 5; n++) { try { await new Promise(r => setTimeout(r, 2000)); await enlazar(); if (S && !S.fin) decir('Banda conectada otra vez.'); return; } catch(e) {} }
+    });
+    await enlazar();
+  } catch(e) { if (e.name !== 'NotFoundError') toast('Banda: ' + e.message); }
+}
+$('#bBanda').onclick = conectarBanda;
+function hrMedia(seg){ if (!S) return hrUlt; const t = ahora(), v = []; for (let i = S.hr.length - 1; i >= 0 && t - S.hr[i][0] <= seg*1000; i--) v.push(S.hr[i][1]);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+function pintarFC(){ const vivo = hrUlt && ahora() - hrT < 5000;
+  $('#fcIni').textContent = vivo ? hrUlt + ' ppm' : '— ppm'; $('#vHr').textContent = vivo ? hrUlt : '—'; }
+
+/* ===== pantalla y batería ===== */
+let wl = null;
+async function pedirWake(){ if (!navigator.wakeLock) { chip('#cPant', 'Pantalla: sin API', 'mal'); return; }
+  try { wl = await navigator.wakeLock.request('screen'); chip('#cPant', 'Pantalla fija', 'ok'); wl.addEventListener('release', () => chip('#cPant', 'Pantalla libre', 'esp')); }
+  catch(e) { chip('#cPant', 'Pantalla: ' + e.name, 'mal'); } }
+let ocultaDesde = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ocultaDesde = ahora(); guardarLocal(); return; }
+  if (S && !S.fin) { if (ocultaDesde) { const d = Math.round((ahora() - ocultaDesde)/1000); S.diag.oculto.push([ocultaDesde, d]); if (d >= 10) toast('La pantalla estuvo apagada ' + mmss(d) + '.'); } pedirWake(); }
+  ocultaDesde = null; });
+let bat = null;
+if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; const p = () => chip('#cBat', 'Batería ' + Math.round(b.level*100) + ' %', b.level < 0.2 ? 'mal' : ''); b.addEventListener('levelchange', p); p(); }).catch(() => {});
+
+/* ===== sesión ===== */
+let S = null;
+function nueva(){ const t = ahora();
+  return {app:'pico-rampa', v:'1', inicio:t, fin:null, cfg:Object.assign({}, cfg), banda: dev ? (dev.name || '?') : null,
+    fase:'cal', escalones:[], hr:[], rr:[], a1:[], resp:[], avisos:[], paro:null, diag:{latidos:0, desconexiones:0, oculto:[]}}; }
+function guardarLocal(){ if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+function escalonActual(){ return S.escalones.length; }
+function inicioFase(){ return S.escalones.length ? S.escalones[S.escalones.length-1][0] : S.inicio; }
+function proxEscalonEn(){ const t = ahora(); return S.fase === 'cal' ? S.inicio + S.cfg.cal*60000 - t : inicioFase() + S.cfg.esc*60000 - t; }
+function subirEscalon(t){
+  S.fase = 'rampa'; S.escalones.push([t, S.escalones.length + 1]); pitido();
+  decir(S.escalones.length === 1 ? 'Empieza la rampa. Sube un nivel. Escalón 1.' : 'Sube un nivel. Escalón ' + S.escalones.length + '.');
+  guardarLocal();
+}
+let ultGuardado = 0, ultCalc = 0, bajo075 = 0, avisado075 = false, artMalos = 0, ultArtAviso = 0;
+function tick(){
+  pintarFC();
+  if (!S || S.fin) return;
+  const t = ahora();
+  if (proxEscalonEn() <= 0) subirEscalon(t);
+  if (t - ultCalc >= 5000){ ultCalc = t;
+    const w = H10.ventana(S.rr, t, 120), A = H10.alfa1(w);
+    if (A.a1 != null){ S.a1.push([t, A.a1, A.artPct, A.hr, A.vale ? 1 : 0, S.fase === 'rampa' ? escalonActual() : 0]);
+      if (S.fase === 'rampa' && A.vale && A.a1 < 0.75) bajo075++; else if (A.vale) bajo075 = 0;
+      if (bajo075 >= 3 && !avisado075){ avisado075 = true; decir('Alfa uno bajó de cero setenta y cinco con pulso ' + Math.round(A.hr) + '. Sigue la rampa.'); }
+      if (A.artPct >= 3) artMalos++; else artMalos = 0;
+      if (artMalos >= 3 && t - ultArtAviso > 120000){ ultArtAviso = t; decir('Muchos artefactos. Ajusta y humedece la banda.'); } }
+    const R = H10.respDesdeRR(S.rr, t, 60); if (R) S.resp.push([t, R.rpm, R.dudosa ? 1 : 0]);
+    pintarVivo(A, R);
+  }
+  const m = hrMedia(10);
+  if (S.fase === 'rampa' && m != null && m >= S.cfg.parar){ S.paro = {t, hr: Math.round(m), motivo: 'llegó a ' + S.cfg.parar};
+    decir('Llegaste a ' + S.cfg.parar + '. Fin de la rampa. Baja a nivel suave y camina cinco minutos.'); terminar(); return; }
+  if (t - ultGuardado > 15000){ ultGuardado = t; guardarLocal(); }
+  pintarReloj();
+}
+setInterval(tick, 1000);
+function pintarReloj(){ if (!S) return; const t = ahora();
+  $('#vTiempo').textContent = mmss((t - S.inicio)/1000);
+  $('#vProx').textContent = mmss(proxEscalonEn()/1000);
+  $('#vEsc').textContent = S.fase === 'cal' ? 'calent.' : escalonActual();
+  $('#vLat').textContent = S.diag.latidos;
+  $('#fase').textContent = S.fase === 'cal' ? 'Calentamiento · ' + S.cfg.maquina : 'Escalón ' + escalonActual() + ' · ' + S.cfg.maquina; }
+function pintarVivo(A, R){
+  const el = $('#vA1');
+  if (A && A.a1 != null){ el.textContent = f2(A.a1); el.style.color = !A.vale ? 'var(--mut)' : A.a1 >= 0.75 ? 'var(--ok)' : A.a1 >= 0.5 ? 'var(--esp)' : 'var(--mal)'; }
+  else el.textContent = '…';
+  $('#vArt').textContent = A && A.artPct != null ? f1(A.artPct) + ' %' : '—';
+  $('#vResp').textContent = R ? Math.round(R.rpm) + (R.dudosa ? '?' : '') : '—';
+  grafico('#graf');
+}
+function grafico(sel){
+  const g = $(sel); if (!S) return; const W = 340, H = 170, L = 26, B = 150, T = 8;
+  const t0 = S.inicio, t1 = Math.max((S.fin || ahora()), t0 + 60000), x = t => L + (W - L - 6) * (t - t0) / (t1 - t0);
+  const yA = a => B - (B - T) * Math.min(1.6, Math.max(0, a)) / 1.6;
+  const hrs = S.a1.map(p => p[3]), hlo = Math.min(90, ...hrs), hhi = Math.max(180, ...hrs), yH = h => B - (B - T) * (h - hlo) / (hhi - hlo);
+  const pa = S.a1.map(p => x(p[0]).toFixed(1) + ',' + yA(p[1]).toFixed(1)).join(' '), ph = S.a1.map(p => x(p[0]).toFixed(1) + ',' + yH(p[3]).toFixed(1)).join(' ');
+  const esc = S.escalones.map(e => '<line x1="' + x(e[0]).toFixed(1) + '" x2="' + x(e[0]).toFixed(1) + '" y1="' + T + '" y2="' + B + '" stroke="#262a33"/>').join('');
+  g.innerHTML = esc +
+    '<line x1="' + L + '" x2="' + (W-6) + '" y1="' + yA(0.75) + '" y2="' + yA(0.75) + '" stroke="#3ecf8e" stroke-dasharray="4 4" opacity=".6"/>' +
+    '<line x1="' + L + '" x2="' + (W-6) + '" y1="' + yA(0.5) + '" y2="' + yA(0.5) + '" stroke="#f5c04a" stroke-dasharray="4 4" opacity=".6"/>' +
+    '<text x="2" y="' + (yA(0.75)+4) + '" fill="#9a9caa" font-size="10">0,75</text><text x="2" y="' + (yA(0.5)+4) + '" fill="#9a9caa" font-size="10">0,5</text>' +
+    '<polyline fill="none" stroke="#666" stroke-width="1.5" points="' + ph + '"/>' +
+    '<polyline fill="none" stroke="#3ecf8e" stroke-width="2" points="' + pa + '"/>' +
+    '<text x="' + L + '" y="166" fill="#9a9caa" font-size="10">0:00</text><text x="' + (W-40) + '" y="166" fill="#9a9caa" font-size="10">' + mmss((t1-t0)/1000) + '</text>';
+}
+
+/* ===== resultado ===== */
+function puntosRampa(s){ return s.a1.filter(p => p[5] > 0).map(p => ({t:p[0], a1:p[1], artPct:p[2], hr:p[3], vale:!!p[4], esc:p[5]})); }
+function calcular(s){
+  const pts = puntosRampa(s), U = H10.umbrales(pts);
+  const porEsc = s.escalones.map((e, i) => { const t0 = e[0], t1 = i + 1 < s.escalones.length ? s.escalones[i+1][0] : (s.fin || ahora());
+    const hs = s.hr.filter(h => h[0] >= t0 && h[0] < t1).map(h => h[1]), ps = s.a1.filter(p => p[0] >= t0 && p[0] < t1);
+    const u = ps[ps.length-1]; return {n:e[1], dur:(t1-t0)/1000, hr: hs.length ? Math.round(hs.reduce((a,b)=>a+b,0)/hs.length) : null,
+      a1: u ? u[1] : null, art: u ? u[2] : null, vale: u ? !!u[4] : false}; });
+  const todos = H10.limpiarRR(s.rr.map(r => r[1])), artTot = s.rr.length ? 100 * todos.art / s.rr.length : null;
+  const rs = s.resp.filter(r => !r[2]).map(r => r[1]);
+  return {U, porEsc, artTot, pts, resp: rs.length ? H10.mediana(rs) : null};
+}
+function resumenTexto(){
+  const s = S, R = calcular(s), U = R.U, fin = s.fin || ahora(), L = [];
+  L.push('Rampa α1 · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + '–' + hora(fin) + ' · ' + s.cfg.maquina + (s.banda ? ' · ' + s.banda : ''));
+  L.push('Calentamiento ' + s.cfg.cal + ' min · escalones de ' + s.cfg.esc + ' min · ' + s.escalones.length + ' escalones · ' + (s.paro ? 'paró en ' + s.paro.hr + ' ppm' : 'terminada a mano'));
+  if (U.ok){
+    L.push('Primer umbral (α1 0,75): ' + U.hr075 + ' ppm' + (U.cruza075 ? '' : ' (extrapolado)') + ' · segundo (α1 0,5): ' + U.hr05 + ' ppm' + (U.cruza05 ? '' : ' (extrapolado: α1 no llegó a 0,5)'));
+    L.push('Confianza: ' + (U.fiable ? 'buena' : 'baja: ' + U.motivo) + ' · r² ' + f2(U.r2) + ' · ' + U.n + ' ventanas válidas');
+    L.push('Contra tu techo de Z2 (' + s.cfg.techo + '): ' + (U.hr075 > s.cfg.techo ? '+' : '') + (U.hr075 - s.cfg.techo) + ' ppm');
+  } else L.push('Sin resultado: ' + U.motivo);
+  L.push('Por escalón (FC media · α1 al final · artefactos):');
+  R.porEsc.forEach(e => L.push(' ' + e.n + ': ' + mmss(e.dur) + ' · ' + (e.hr || '—') + ' ppm · α1 ' + (e.a1 != null ? f2(e.a1) : '—') + ' · ' + (e.art != null ? f1(e.art) + ' %' : '—') + (e.vale ? '' : ' (no vale)')));
+  L.push('Banda: ' + s.diag.latidos + ' latidos · artefactos ' + (R.artTot != null ? f1(R.artTot) + ' %' : '—') + ' · desconexiones ' + s.diag.desconexiones +
+    (R.resp != null ? ' · respiración (RR, experimental) ' + Math.round(R.resp) + '/min' : ''));
+  return L.join('\n');
+}
+function pintarTabla(){ const R = calcular(S);
+  $('#tabla').innerHTML = '<tr><th>#</th><th>Dur.</th><th>FC</th><th>α1</th><th>Art.</th></tr>' +
+    R.porEsc.map(e => '<tr><td>' + e.n + '</td><td>' + mmss(e.dur) + '</td><td>' + (e.hr || '—') + '</td><td>' + (e.a1 != null ? f2(e.a1) : '—') + '</td><td>' + (e.art != null ? f1(e.art) + ' %' : '—') + '</td></tr>').join(''); }
+function terminar(){ if (!S || S.fin) return; S.fin = ahora(); S.resultado = calcular(S).U; guardarLocal(); try { wl && wl.release(); } catch(e) {} mostrarFin(); }
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla(); grafico('#grafFin'); }
+
+/* ===== botones ===== */
+$('#bEmpezar').onclick = () => { if (!dev) toast('Sin banda no hay α1: conéctala primero.'); S = nueva(); ultCalc = 0; bajo075 = 0; avisado075 = false; artMalos = 0;
+  mostrar('pVivo'); pedirWake(); pitido(); decir('Calentamiento de ' + cfg.cal + ' minutos. Suave.'); guardarLocal(); pintarReloj(); };
+$('#bEscYa').onclick = () => { if (S && !S.fin) { if (S.fase === 'cal') S.cfg.cal = (ahora() - S.inicio) / 60000; subirEscalon(ahora()); } };
+$('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
+$('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
+$('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
+$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; mostrar('pVivo'); pedirWake(); pintarReloj(); };
+function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-rampa_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
+function blob(){ return new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type:'application/json'}); }
+function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('#bGuardar').onclick = async () => {
+  const nombre = nombreArchivo(), b = blob();
+  if (window.showDirectoryPicker) { try {
+      const dir = await showDirectoryPicker({mode:'readwrite', id:'pico-en-vivo'});
+      const fh = await dir.getFileHandle(nombre, {create:true}); const w = await fh.createWritable(); await w.write(b); await w.close();
+      $('#tGuardar').textContent = 'Guardado en ' + dir.name + ': ' + nombre; return; }
+    catch(e) { if (e.name === 'AbortError') return; } }
+  descargar(nombre, b); $('#tGuardar').textContent = 'Descargado: ' + nombre + ' (Descargas). Pásalo a MEGA › FORJA › PicoEnVivo.';
+};
+$('#bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(resumenTexto()); $('#tGuardar').textContent = 'Resumen copiado: pégalo en el chat.'; }
+  catch(e) { const r = document.createRange(); r.selectNodeContents($('#resumen')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
+$('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
+$('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; arranque(); };
+
+function arranque(){
+  pintarIni(); mostrar('pIni');
+  const s = leerJSON(KEY, null);
+  if (s && s.app === 'pico-rampa' && !s.fin){ $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = 'Empezó ' + fecha(s.inicio) + ' a las ' + hora(s.inicio) + ' · ' + s.escalones.length + ' escalones.'; }
+  else if (s && s.app === 'pico-rampa' && s.fin){ S = s; mostrarFin(); }
+  else $('#cardReanudar').hidden = true;
+}
+arranque();
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__rampa = {onHRData, tick, terminar, calcular, resumenTexto, get S(){ return S; }};
+</script>
+</body>
+</html>

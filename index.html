@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Pico en vivo · v0.1.2</title>
+<title>Pico en vivo · v0.3</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png">
 
@@ -67,18 +67,19 @@ body.sinRuta #chips, body.sinRuta main{display:none}
 #pieRuta button{min-height:36px;padding:6px 10px;font-size:13px}
 #pieRuta a{color:var(--acc)}
 </style>
+<script src="lib-h10.js"></script>
 </head>
 <body class="sinRuta">
 <div id="cargaRuta" hidden>
   <h1>Pico en vivo</h1>
-  <div class="sub">v0.1.2 · primera vez en este teléfono</div>
+  <div class="sub">v0.3 · primera vez en este teléfono</div>
   <div class="card">
     <h2>Carga tu archivo de ruta</h2>
     <div class="meta">Esta página no trae tus trillos. Elige <b>datos.json</b> en <b>MEGA › FORJA › PicoEnVivo › dev</b> (en el teléfono: <b>FORJA/PicoEnVivo/dev</b>). Queda guardado en este Chrome; no se envía a ningún lado.</div>
     <input type="file" id="fRuta">
     <div id="errRuta"></div>
   </div>
-  <div class="meta"><a href="escaleras.html" style="color:var(--acc)">Escaleras</a> · <a href="sensores.html" style="color:var(--acc)">Prueba de sensores</a></div>
+  <div class="meta"><a href="escaleras.html" style="color:var(--acc)">Escaleras</a> · <a href="rampa.html" style="color:var(--acc)">Rampa α1</a> · <a href="sensores.html" style="color:var(--acc)">Prueba de sensores</a></div>
 </div>
 <header id="chips">
   <span class="chip" id="cGps">GPS —</span>
@@ -90,7 +91,7 @@ body.sinRuta #chips, body.sinRuta main{display:none}
 
 <section id="pIni">
   <h1>Pico en vivo</h1>
-  <div class="sub">v0.1.2 · Trillo Resolí · funciona sin internet</div>
+  <div class="sub">v0.3 · Trillo Resolí · funciona sin internet</div>
 
   <div class="card" id="cardReanudar" hidden>
     <h2>Hay una sesión sin terminar</h2>
@@ -127,19 +128,25 @@ body.sinRuta #chips, body.sinRuta main{display:none}
         <label>Bloque Arrepentimiento <input type="number" id="iBloque" min="1" max="30"> subidas</label>
         <label class="chk"><input type="checkbox" id="iVoz">Voz encendida</label>
       </div>
+      <h2>Banda H10 · experimental</h2>
+      <div class="grid2">
+        <label class="chk"><input type="checkbox" id="iA1">α1 en vivo (de los RR, cada 15 s)</label>
+        <label class="chk"><input type="checkbox" id="iRespAcc">Respiración por acelerómetro (solo H10; gasta más batería de la banda)</label>
+      </div>
+      <div class="meta">Apagados por defecto. Solo muestran y guardan datos: no dan avisos de voz ni cambian las metas.</div>
       <div class="row"><button id="bProbarVoz">Probar voz</button><span class="meta" id="txtVoz"></span></div>
     </div>
   </div>
 
   <button class="pri grande" id="bEmpezar">Empezar</button>
-  <div class="meta pie" id="pieRuta">Ruta: <span id="rutaInfo"></span> · <button id="bCambiarRuta">Cambiar archivo</button> · <a href="escaleras.html">Escaleras</a> · <a href="sensores.html">Prueba de sensores</a></div>
+  <div class="meta pie" id="pieRuta">Ruta: <span id="rutaInfo"></span> · <button id="bCambiarRuta">Cambiar archivo</button> · <a href="escaleras.html">Escaleras</a> · <a href="rampa.html">Rampa α1</a> · <a href="sensores.html">Prueba de sensores</a></div>
   <div class="meta pie">Durante la sesión deja esta página abierta y la pantalla encendida (usa «Pantalla tenue» para gastar menos). Si el GPS falla, marca arriba y abajo con el botón grande.</div>
 </section>
 
 <section id="pVivo" hidden>
   <div class="card fc">
     <div class="fcnum" id="fcNum">—</div>
-    <div><div class="zona" id="fcZona">sin banda</div><div class="meta" id="fcFase"></div><div class="meta" id="fcRR"></div></div>
+    <div><div class="zona" id="fcZona">sin banda</div><div class="meta" id="fcFase"></div><div class="meta" id="fcRR"></div><div class="meta" id="fcA1"></div></div>
   </div>
 
   <div class="card">
@@ -218,7 +225,7 @@ const MODOS = {
   T2: {n:'Trillo largo', c:'Largo', abajo:2, arriba:3, d:'Solo el trillo largo, de ida y de regreso.'},
   T1: {n:'Bloque Arrepentimiento', c:'Corto', abajo:0, arriba:1, d:'Subidas del trillo corto (22 %), como el Arrepentimiento.'}
 };
-const CFG_DEF = {meta:11, modo:'A', beber:15, comer:30, techo:150, z5:167, recarga:2, bloque:8, voz:true};
+const CFG_DEF = {meta:11, modo:'A', beber:15, comer:30, techo:150, z5:167, recarga:2, bloque:8, voz:true, a1:false, respAcc:false};
 
 /* ===== utilidades ===== */
 function hav(a,b,c,d){ const r=6371000,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=p2-p1,dl=(d-b)*Math.PI/180;
@@ -254,7 +261,7 @@ try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEYCFG) || '{}')); } ca
 function guardarCfg(){ try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} }
 function pintarAjustes(){
   $('#iBeber').value = cfg.beber; $('#iComer').value = cfg.comer; $('#iTecho').value = cfg.techo;
-  $('#iRecarga').value = cfg.recarga; $('#iBloque').value = cfg.bloque; $('#iVoz').checked = !!cfg.voz;
+  $('#iRecarga').value = cfg.recarga; $('#iBloque').value = cfg.bloque; $('#iVoz').checked = !!cfg.voz; $('#iA1').checked = !!cfg.a1; $('#iRespAcc').checked = !!cfg.respAcc;
   document.querySelectorAll('#segMeta button, #segMeta2 button').forEach(b => b.classList.toggle('sel', +b.dataset.meta === cfg.meta));
   $('#listaModos').innerHTML = Object.entries(MODOS).map(([k,M]) => {
     const meta = k==='T1' ? 'Meta por subida: '+mseg(metaSubidaT1Min(cfg.meta)*60)+' · '+cfg.bloque+' subidas = +'+(D.SEG[0].up*cfg.bloque)+' m'
@@ -265,17 +272,18 @@ function pintarAjustes(){
 function leerAjustes(){
   const n = (id, lo, hi, def) => { const v = Math.round(+$(id).value); return isFinite(v) && v>=lo && v<=hi ? v : def; };
   cfg.beber = n('#iBeber',5,90,cfg.beber); cfg.comer = n('#iComer',10,120,cfg.comer); cfg.techo = n('#iTecho',110,190,cfg.techo);
-  cfg.recarga = n('#iRecarga',0,10,cfg.recarga); cfg.bloque = n('#iBloque',1,30,cfg.bloque); cfg.voz = $('#iVoz').checked;
+  cfg.recarga = n('#iRecarga',0,10,cfg.recarga); cfg.bloque = n('#iBloque',1,30,cfg.bloque); cfg.voz = $('#iVoz').checked; cfg.a1 = $('#iA1').checked; cfg.respAcc = $('#iRespAcc').checked;
   guardarCfg();
   if (S && !S.fin) {
     const t = ahora(), viejo = S.cfg;
-    S.cfg = Object.assign({}, S.cfg, {beber:cfg.beber, comer:cfg.comer, techo:cfg.techo, recarga:cfg.recarga, bloque:cfg.bloque, voz:cfg.voz, meta:cfg.meta});
+    S.cfg = Object.assign({}, S.cfg, {beber:cfg.beber, comer:cfg.comer, techo:cfg.techo, recarga:cfg.recarga, bloque:cfg.bloque, voz:cfg.voz, meta:cfg.meta, a1:cfg.a1, respAcc:cfg.respAcc});
+    if (cfg.respAcc && !viejo.respAcc) iniciarAcc(); if (!cfg.respAcc && viejo.respAcc) pararAcc();
     if (viejo.beber !== cfg.beber) S.prox.beber = t + cfg.beber*60000;
     if (viejo.comer !== cfg.comer) S.prox.comer = t + cfg.comer*60000;
     guardarLocal(); pintar();
   }
 }
-['#iBeber','#iComer','#iTecho','#iRecarga','#iBloque','#iVoz'].forEach(id => $(id).addEventListener('change', () => { leerAjustes(); pintarAjustes(); }));
+['#iBeber','#iComer','#iTecho','#iRecarga','#iBloque','#iVoz','#iA1','#iRespAcc'].forEach(id => $(id).addEventListener('change', () => { leerAjustes(); pintarAjustes(); }));
 document.querySelectorAll('#segMeta button').forEach(b => b.onclick = () => { cfg.meta = +b.dataset.meta; guardarCfg(); if (S && !S.fin) { S.cfg.meta = cfg.meta; guardarLocal(); pintar(); } pintarAjustes(); });
 
 /* ===== voz ===== */
@@ -304,11 +312,15 @@ function nuevaSesion(){ const t = ahora();
     pases:[], trav:[], vueltas:[], V:{modo:cfg.modo, ancla:null, tAncla:null, opuesto:false, tOpuesto:null},
     paradas:[], paradaAbierta:null, extras:[], track:[], hr:[], rr:[], avisos:[], modos:[{modo:cfg.modo, t}],
     prox:{beber:t+cfg.beber*60000, comer:t+cfg.comer*60000},
-    diag:{gps:{fixes:0, maxGapS:0, errores:0}, oculto:[], bat:[], banda:{}, voz: voz ? voz.name+' ('+voz.lang+')' : null, ua:navigator.userAgent, protocolo:location.protocol}};
+    a1:[], resp:[], diag:{v:'0.3', gps:{fixes:0, maxGapS:0, errores:0, huecos:[]}, oculto:[], bat:[], banda:{}, bandaHuecos:[], wake:[], voz: voz ? voz.name+' ('+voz.lang+')' : null, ua:navigator.userAgent, protocolo:location.protocol}};
 }
 let ultGuardado = 0;
 function guardarLocal(){ if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); ultGuardado = ahora(); } catch(e) { log('No pude guardar en el teléfono: ' + e.message); } }
-function cargarLocal(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.app === 'pico-en-vivo' ? s : null; } catch(e) { return null; } }
+function cargarLocal(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.app === 'pico-en-vivo' ? asegurarDiag(s) : null; } catch(e) { return null; } }
+function asegurarDiag(s){ const d = s.diag || (s.diag = {}); d.gps = d.gps || {fixes:0, maxGapS:0, errores:0}; d.gps.huecos = d.gps.huecos || [];
+  s.a1 = s.a1 || []; s.resp = s.resp || [];
+  d.oculto = d.oculto || []; d.bat = d.bat || []; d.banda = d.banda || {}; d.bandaHuecos = d.bandaHuecos || []; d.wake = d.wake || []; return s; }
+const HUECO_S = 60;   // huecos de GPS o banda de 60 s o más se anotan en el diagnóstico
 
 /* ===== totales y equivalencia ===== */
 function totales(){ let d=0,u=0,n=0; for (const x of S.trav){ d+=x.d; u+=x.up; n+=x.dn; } for (const e of S.extras){ d+=e.d; u+=e.up; n+=e.dn; } return {d, up:u, dn:n}; }
@@ -421,7 +433,8 @@ function cambiarModo(m){
 /* ===== GPS ===== */
 let gpsId = null, ultFix = null, avisadoSinGps = false;
 function onFix(lat, lon, acc, alt, t){
-  if (ultFix && S && !S.fin){ const gap = (t - ultFix.t)/1000; if (gap > S.diag.gps.maxGapS) S.diag.gps.maxGapS = Math.round(gap); }
+  if (ultFix && S && !S.fin && ultFix.t >= S.inicio){ const gap = (t - ultFix.t)/1000; if (gap > S.diag.gps.maxGapS) S.diag.gps.maxGapS = Math.round(gap);
+    if (gap >= HUECO_S) S.diag.gps.huecos.push([ts(ultFix.t), Math.round(gap)]); }
   ultFix = {lat, lon, acc, t}; avisadoSinGps = false;
   pintarChipGps();
   if (!S || S.fin) return;
@@ -451,7 +464,10 @@ function pintarChipGps(){ const el = $('#cGps');
 
 /* ===== banda ===== */
 let dev = null, chr = null, ultimaFC = null, rrPrev = null, rrN = 0, rrArt = 0, desconexiones = 0, bandaManualOff = false, bateriaBanda = null;
+const rrBuf = [];   // [[t, rr]] de los últimos 3 min, para α1 (no se guarda)
 function onHRData(hr, rrs, t){
+  for (const r of rrs) rrBuf.push([t, r]); while (rrBuf.length && t - rrBuf[0][0] > 180000) rrBuf.shift();
+  if (ultimaFC && S && !S.fin && ultimaFC.t >= S.inicio){ const gap = (t - ultimaFC.t)/1000; if (gap >= HUECO_S) S.diag.bandaHuecos.push([ts(ultimaFC.t), Math.round(gap)]); }
   ultimaFC = {hr, t};
   if (S && !S.fin){ S.hr.push([ts(t), hr]); if (rrs.length) S.rr.push([ts(t)].concat(rrs)); }
   for (const r of rrs){ if (rrPrev && Math.abs(r - rrPrev)/rrPrev > 0.2) rrArt++; rrN++; rrPrev = r; }
@@ -462,13 +478,14 @@ function onHRchar(ev){ const dv = ev.target.value; const fl = dv.getUint8(0); le
   if (fl & 0x08) i += 2;
   const rrs = []; if (fl & 0x10){ while (i + 1 < dv.byteLength){ rrs.push(Math.round(dv.getUint16(i, true)/1024*1000)); i += 2; } }
   onHRData(hr, rrs, ahora()); }
-async function enlazarBanda(){ const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService('heart_rate');
+let srvBanda = null;
+async function enlazarBanda(){ const srv = await dev.gatt.connect(); srvBanda = srv; const svc = await srv.getPrimaryService('heart_rate');
   chr = await svc.getCharacteristic('heart_rate_measurement'); chr.addEventListener('characteristicvaluechanged', onHRchar); await chr.startNotifications();
   try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); bateriaBanda = (await b.readValue()).getUint8(0); } catch(e) {}
-  log('Banda conectada: ' + (dev.name || '?')); pintarChipBanda(); }
+  log('Banda conectada: ' + (dev.name || '?')); pintarChipBanda(); accCon = null; if (S && !S.fin && S.cfg.respAcc) iniciarAcc(); }
 async function conectarBanda(){
   if (!navigator.bluetooth){ toast('Este navegador no tiene Bluetooth web.'); return; }
-  try { dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+  try { dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service', H10.PMD.svc]});
     bandaManualOff = false;
     dev.addEventListener('gattserverdisconnected', async () => { desconexiones++; log('Banda desconectada'); pintarChipBanda();
       if (bandaManualOff) return; if (S && !S.fin) decir('Se desconectó la banda. Reconectando.');
@@ -494,9 +511,10 @@ function pintarFC(){
 /* ===== pantalla, batería, fondo ===== */
 let wl = null;
 async function pedirWake(){ if (!navigator.wakeLock) { $('#cPant').textContent = 'Pantalla: sin API'; return; }
-  try { wl = await navigator.wakeLock.request('screen'); $('#cPant').className = 'chip ok'; $('#cPant').textContent = 'Pantalla fija';
-    wl.addEventListener('release', () => { $('#cPant').className = 'chip esp'; $('#cPant').textContent = 'Pantalla libre'; }); }
-  catch(e){ $('#cPant').className = 'chip mal'; $('#cPant').textContent = 'Pantalla: ' + e.name; } }
+  try { wl = await navigator.wakeLock.request('screen'); $('#cPant').className = 'chip ok'; $('#cPant').textContent = 'Pantalla fija'; notaWake('fija');
+    wl.addEventListener('release', () => { $('#cPant').className = 'chip esp'; $('#cPant').textContent = 'Pantalla libre'; notaWake('suelta'); }); }
+  catch(e){ $('#cPant').className = 'chip mal'; $('#cPant').textContent = 'Pantalla: ' + e.name; notaWake('error ' + e.name); } }
+function notaWake(q){ if (S && !S.fin) S.diag.wake.push([ts(ahora()), q]); }
 function soltarWake(){ try { wl && wl.release(); } catch(e) {} wl = null; }
 let bat = null;
 if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; pintarBat(); b.addEventListener('levelchange', pintarBat); b.addEventListener('chargingchange', pintarBat); }).catch(() => {});
@@ -505,8 +523,44 @@ function muestraBat(){ if (bat && S) S.diag.bat.push([ts(ahora()), Math.round(ba
 let ocultoDesde = null;
 document.addEventListener('visibilitychange', () => { const t = ahora();
   if (document.hidden){ ocultoDesde = t; }
-  else { if (ocultoDesde && S && !S.fin){ const dur = Math.round((t - ocultoDesde)/1000); if (dur >= 5) S.diag.oculto.push([ts(ocultoDesde), dur]); log('Pantalla apagada ' + dur + ' s'); }
+  else { if (ocultoDesde && S && !S.fin){ const dur = Math.round((t - ocultoDesde)/1000); if (dur >= 5) S.diag.oculto.push([ts(ocultoDesde), dur]); log('Pantalla apagada ' + dur + ' s');
+      if (dur >= HUECO_S) toast('La pantalla estuvo apagada ' + mmss(dur) + ': en ese tiempo no hubo GPS.'); }
     ocultoDesde = null; if (S && !S.fin) pedirWake(); } });
+
+/* ===== H10: α1 y respiración (experimental, apagados por defecto) ===== */
+const ACC_HZ = 25; let accCon = null, accPidiendo = false; const accBuf = [];
+async function iniciarAcc(){
+  if (accCon || accPidiendo || !srvBanda || !S || S.fin) return; accPidiendo = true;
+  try { accCon = await H10.conectarPMD(srvBanda, {ecg:false, acc:true, accHz:ACC_HZ, accG:8}, p => {
+      if (p.tipo === 'acc' && !p.desconocido && !p.comprimido){ for (const m of p.muestras) accBuf.push(m); if (accBuf.length > ACC_HZ*90) accBuf.splice(0, accBuf.length - ACC_HZ*90); } });
+    log('Acelerómetro de la banda encendido'); if (S) S.diag.respAcc = 'ok'; }
+  catch(e){ accCon = null; if (S) S.diag.respAcc = e.message; log('Acelerómetro: ' + e.message); toast('La banda no da acelerómetro (solo la H10 lo tiene).'); }
+  accPidiendo = false; }
+async function pararAcc(){ const c = accCon; accCon = null; accBuf.length = 0; if (c) { try { await c.parar(); } catch(e) {} } }
+let ultA1 = 0, ultResp = 0, a1Ult = null, respUlt = null;
+function tickH10(t){
+  if (!S || S.fin) return;
+  if (S.cfg.a1 && t - ultA1 >= 15000){ ultA1 = t; const A = H10.alfa1(H10.ventana(rrBuf, t, 120));
+    if (A.a1 != null){ a1Ult = A; S.a1.push([ts(t), A.a1, A.artPct, Math.round(A.hr), A.vale ? 1 : 0]); } }
+  if (S.cfg.respAcc && accCon && t - ultResp >= 30000){ ultResp = t; const R = H10.respDesdeAcc(accBuf, ACC_HZ, 60);
+    if (R){ respUlt = R; S.resp.push([ts(t), R.rpm, R.dudosa ? 1 : 0]); } }
+  pintarH10(t);
+}
+function pintarH10(t){ const el = $('#fcA1'); if (!S || S.fin || (!S.cfg.a1 && !S.cfg.respAcc)) { el.textContent = ''; return; }
+  const p = [];
+  if (S.cfg.a1) p.push(a1Ult ? 'α1 ' + String(a1Ult.a1.toFixed(2)).replace('.', ',') + (a1Ult.vale ? '' : ' (artefactos ' + String(a1Ult.artPct).replace('.', ',') + ' %)') : 'α1 …');
+  if (S.cfg.respAcc) p.push(respUlt ? 'resp. ' + Math.round(respUlt.rpm) + '/min' + (respUlt.dudosa ? '?' : '') : accCon ? 'resp. …' : 'resp. sin acelerómetro');
+  el.textContent = p.join(' · '); }
+function textoH10(){
+  const L = [];
+  if (S.a1.length){ const v = S.a1.filter(x => x[4]), b = v.filter(x => x[1] < 0.75);
+    L.push('α1 (experimental): ' + S.a1.length + ' ventanas, ' + v.length + ' válidas' + (v.length ? ' · mediana ' + String(H10.mediana(v.map(x => x[1])).toFixed(2)).replace('.', ',') +
+      ' · bajo 0,75 ≈ ' + mmss(b.length*15) + (b.length ? ' (FC media ' + Math.round(b.reduce((a, x) => a + x[3], 0)/b.length) + ')' : '') : '')); }
+  if (S.resp.length){ const v = S.resp.filter(x => !x[2]).map(x => x[1]);
+    L.push('Respiración (acelerómetro, experimental): ' + (v.length ? 'mediana ' + Math.round(H10.mediana(v)) + '/min, máx ' + Math.round(Math.max(...v)) + '/min' : 'sin datos claros') + ' · ' + S.resp.length + ' medidas'); }
+  else if (S.cfg.respAcc) L.push('Respiración: ' + (S.diag.respAcc && S.diag.respAcc !== 'ok' ? 'la banda no dio acelerómetro (' + S.diag.respAcc + ')' : 'sin medidas'));
+  return L;
+}
 
 /* ===== reloj de la sesión ===== */
 let z5acc = 0, techoAcc = 0, ultZ5 = 0, ultTecho = 0, ultTick = 0, ultBat = 0;
@@ -524,7 +578,8 @@ function tick(){
     else if (techoAcc >= 60 && t - ultTecho > 300000 && ultimaFC.hr < S.cfg.z5){ decir('Pulso sobre ' + S.cfg.techo + '. Pasos más cortos.'); ultTecho = t; }
   } else { z5acc = 0; techoAcc = 0; }
   if (gpsId != null && ultFix && t - ultFix.t > 60000 && !avisadoSinGps){ avisadoSinGps = true; decir('Sin señal de GPS. Marca arriba y abajo con el botón.'); }
-  if (t - ultBat > 600000){ ultBat = t; muestraBat(); }
+  if (t - ultBat > 300000){ ultBat = t; muestraBat(); }
+  tickH10(t);
   if (t - ultGuardado > 15000) guardarLocal();
   pintarTiempos();
 }
@@ -608,7 +663,8 @@ function pintarPos(){
 /* ===== botones de la sesión ===== */
 $('#bEmpezar').onclick = () => {
   leerAjustes(); S = nuevaSesion(); ultGuardado = 0; armado.fill(true);
-  mostrar('pVivo'); moverAjustes('#panAjustes'); iniciarGps(); pedirWake(); muestraBat();
+  mostrar('pVivo'); moverAjustes('#panAjustes'); iniciarGps(); pedirWake(); muestraBat(); ultA1 = 0; ultResp = 0; a1Ult = null; respUlt = null;
+  if (S.cfg.respAcc) iniciarAcc();
   decir('Sesión iniciada. ' + MODOS[S.V.modo].n + '. Meta de ' + S.cfg.meta + ' horas.');
   guardarLocal(); pintar();
 };
@@ -644,15 +700,18 @@ $('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
 $('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
 function terminar(){ const t = ahora();
   if (S.paradaAbierta){ S.paradas.push({t0:S.paradaAbierta, t1:t}); S.paradaAbierta = null; }
+  if (ultFix && ultFix.t >= S.inicio && (t - ultFix.t)/1000 >= HUECO_S) S.diag.gps.huecos.push([ts(ultFix.t), Math.round((t - ultFix.t)/1000), 'abierto']);
+  if (dev && ultimaFC && ultimaFC.t >= S.inicio && (t - ultimaFC.t)/1000 >= HUECO_S) S.diag.bandaHuecos.push([ts(ultimaFC.t), Math.round((t - ultimaFC.t)/1000), 'abierto']);
+  if (!S.diag.gps.fixes && gpsId != null) S.diag.gps.huecos.push([0, Math.round((t - S.inicio)/1000), 'sin puntos']);
   S.fin = t; muestraBat();
   S.diag.banda = {nombre: dev ? (dev.name || '?') : null, rr: rrN, sospechososPct: rrN > 1 ? Math.round(1000*rrArt/(rrN-1))/10 : null, desconexiones, bateriaPct: bateriaBanda};
-  pararGps(); soltarWake(); decir('Sesión terminada.'); guardarLocal(); mostrarFin(); }
+  pararGps(); soltarWake(); pararAcc(); decir('Sesión terminada.'); guardarLocal(); mostrarFin(); }
 
 /* ===== resumen y archivo ===== */
 function resumenTexto(){
   const fin = S.fin || ahora(), tot = (fin - S.inicio)/1000, par = paradaEn(S.inicio, fin), T = totales(), e = equiv(T.up);
   const L = [];
-  L.push('Pico en vivo v0.1 · Trillo Resolí · ' + fecha(S.inicio) + ' ' + hora(S.inicio) + '–' + hora(fin));
+  L.push('Pico en vivo v0.3 · Trillo Resolí · ' + fecha(S.inicio) + ' ' + hora(S.inicio) + '–' + hora(fin));
   L.push('Meta: ' + S.cfg.meta + ' h · modos: ' + (Object.keys(MODOS).map(m => [m, vueltasDe(m).length]).filter(x => x[1]).map(x => MODOS[x[0]].n + ' ×' + x[1]).join(', ') || 'sin vueltas'));
   L.push('Tiempo ' + mmss(tot) + ' · parado ' + mmss(par) + ' · ' + (T.d/1000).toFixed(2) + ' km · +' + fmtN(T.up) + ' / −' + fmtN(T.dn) + ' m');
   L.push('Equivale a: ' + (e.a ? 'La Ciénaga → ' + e.a.n + ' (+' + fmtN(e.a.up) + ')' + (e.b ? '; faltan ' + fmtN(e.falta) + ' m para ' + e.b.n : '') : 'antes de Los Tablones'));
@@ -667,11 +726,37 @@ function resumenTexto(){
   if (fc) L.push('Pulso: media ' + fc.avg + ' · máx ' + fc.max + ' · sobre ' + S.cfg.techo + ': ' + mmss(fc.sobre) + ' · Z5: ' + mmss(fc.z5));
   const toq = S.pases.filter(p => p.src === 'toque').length, inf = S.pases.filter(p => p.src === 'inferida').length;
   L.push('Puntas: ' + S.pases.length + ' (GPS ' + (S.pases.length - toq - inf) + ', botón ' + toq + ', deducidas ' + inf + ')');
-  const ocu = S.diag.oculto.reduce((a, x) => a + x[1], 0), b = S.diag.bat;
-  L.push('Diagnóstico: GPS ' + S.diag.gps.fixes + ' puntos, hueco máx ' + S.diag.gps.maxGapS + ' s · pantalla apagada ' + mmss(ocu) +
-    (b.length >= 2 ? ' · batería ' + b[0][1] + '→' + b[b.length-1][1] + ' %' : '') +
-    (S.diag.banda && S.diag.banda.rr ? ' · RR ' + fmtN(S.diag.banda.rr) + ' (' + S.diag.banda.sospechososPct + ' % sospechosos), desconexiones ' + S.diag.banda.desconexiones : ''));
-  return L.join('\n');
+  return L.concat(textoH10(), diagTexto(S, fin)).join('\n');
+}
+/* diagnóstico de sensores: lo mismo que mide la prueba larga, dentro de la sesión */
+function diagResumen(S, fin){
+  asegurarDiag(S); const d = S.diag, tot = Math.max(1, (fin - S.inicio)/1000);
+  const ocu = d.oculto.reduce((a, x) => a + x[1], 0);
+  // un hueco cuenta "con pantalla encendida" si menos de la mitad cae en un apagado
+  const solape = (h) => d.oculto.reduce((a, o) => a + Math.max(0, Math.min(h[0] + h[1], o[0] + o[1]) - Math.max(h[0], o[0])), 0);
+  const clas = hs => hs.map(h => ({t:h[0], s:h[1], abierto:!!h[2], enc: solape(h) < h[1]/2}));
+  const gH = clas(d.gps.huecos), bH = clas(d.bandaHuecos);
+  const sum = hs => hs.reduce((a, h) => a + h.s, 0);
+  const bat = d.bat.filter(x => x[1] != null), cargo = bat.some(x => x[2]);
+  let pctH = null, horasBat = 0;
+  if (bat.length >= 2 && !cargo){ horasBat = (bat[bat.length-1][0] - bat[0][0])/3600; if (horasBat >= 0.25) pctH = Math.round(10*(bat[0][1] - bat[bat.length-1][1])/horasBat)/10; }
+  const sueltas = d.wake.filter(w => w[1] === 'suelta').length, errW = d.wake.filter(w => /^error/.test(w[1])).length;
+  return {totS:Math.round(tot), ocultoS:ocu, ocultoN:d.oculto.length, ocultoPct:Math.round(100*ocu/tot),
+    gps:{puntos:d.gps.fixes, huecos:gH.length, huecosEnc:gH.filter(h => h.enc).length, maxS:gH.reduce((m, h) => Math.max(m, h.s), 0), sinDatosS:sum(gH), sinDatosEncS:sum(gH.filter(h => h.enc)), lista:gH},
+    banda:{usada:!!(d.banda.nombre || S.hr.length), huecos:bH.length, huecosEnc:bH.filter(h => h.enc).length, maxS:bH.reduce((m, h) => Math.max(m, h.s), 0), sinDatosS:sum(bH), lista:bH, desconexiones:d.banda.desconexiones || 0},
+    bat:{ini:bat.length ? bat[0][1] : null, fin:bat.length ? bat[bat.length-1][1] : null, horas:Math.round(horasBat*100)/100, pctH, cargo},
+    wake:{sueltas, errores:errW}};
+}
+function diagTexto(S, fin){
+  const r = diagResumen(S, fin), L = ['Diagnóstico de sensores (' + mmss(r.totS) + '):'];
+  const lis = hs => hs.slice(0, 6).map(h => 'min ' + Math.round(h.t/60) + ' ' + mmss(h.s) + (h.enc ? '' : ' pant. apagada') + (h.abierto ? ' al final' : '')).join(', ') + (hs.length > 6 ? '…' : '');
+  L.push(' GPS: ' + fmtN(r.gps.puntos) + ' puntos · huecos ≥1 min: ' + r.gps.huecos + (r.gps.huecos ? ' (' + r.gps.huecosEnc + ' con pantalla encendida; máx ' + mmss(r.gps.maxS) + '; sin datos ' + Math.round(100*r.gps.sinDatosS/r.totS) + ' %) → ' + lis(r.gps.lista) : ''));
+  L.push(' Banda: ' + (!r.banda.usada ? 'no se usó' : 'huecos ≥1 min: ' + r.banda.huecos + (r.banda.huecos ? ' (' + r.banda.huecosEnc + ' con pantalla encendida; máx ' + mmss(r.banda.maxS) + ') → ' + lis(r.banda.lista) : '') +
+    ' · desconexiones ' + r.banda.desconexiones + (S.diag.banda.rr ? ' · RR ' + fmtN(S.diag.banda.rr) + ' (' + S.diag.banda.sospechososPct + ' % sospechosos)' : '')));
+  L.push(' Pantalla: apagada ' + r.ocultoN + ' veces, ' + mmss(r.ocultoS) + ' (' + r.ocultoPct + ' %) · bloqueo soltado ' + r.wake.sueltas + (r.wake.errores ? ' · errores del bloqueo ' + r.wake.errores : ''));
+  const B = r.bat;
+  L.push(' Batería: ' + (B.ini == null ? 'sin dato' : B.ini + ' → ' + B.fin + ' %' + (B.cargo ? ' · estuvo cargando: el consumo no vale' : B.pctH != null ? ' en ' + mmss(B.horas*3600) + ' · ' + String(B.pctH).replace('.', ',') + ' %/h' + (B.pctH > 0 ? ' → 13 h ≈ ' + Math.round(B.pctH*13) + ' %' : '') : ' · muy corto para medir consumo')));
+  return L;
 }
 function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla('#tablaF'); }
 function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-en-vivo_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
@@ -704,7 +789,7 @@ $('#bReanudar').onclick = () => { S = cargarLocal(); if (!S) return; Object.assi
   mostrar('pVivo'); moverAjustes('#panAjustes'); pintarAjustes(); iniciarGps(); pedirWake();
   decir('Sesión reanudada. Si usas la banda, conéctala otra vez en Ajustes.'); pintar(); };
 arranque();
-window.__pev = {onFix, onHRData, tick, registrarPase, cambiarModo, get S(){ return S; }, metaVueltaMin, metaSubidaT1Min, kmELap, totales, resumenTexto, armado};
+window.__pev = {onFix, onHRData, tick, diagResumen, terminar, iniciarAcc, get accCon(){ return accCon; }, get srvBanda(){ return srvBanda; }, get dev(){ return dev; }, set dev(v){ dev = v; }, registrarPase, cambiarModo, get S(){ return S; }, metaVueltaMin, metaSubidaT1Min, kmELap, totales, resumenTexto, armado};
 </script>
 <script>
 'use strict';
