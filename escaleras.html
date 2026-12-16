@@ -54,6 +54,7 @@ pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;ba
 .panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
 a{color:var(--acc)}
 </style>
+<script src="pev-comun.js"></script>
 </head>
 <body>
 <header id="chips">
@@ -554,6 +555,7 @@ function arranque(){
 arranque();
 if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__esc = {onHRData, tick, marcar, deshacer, calcular, resumenTexto, vueltas: () => S && vueltas(S), get S(){ return S; }, get metOn(){ return metOn; }, objetivo, equivTxt, cambiarBpm};
+window.__sesionActiva = () => !!(S && !S.fin);
 </script>
 </body>
 </html>

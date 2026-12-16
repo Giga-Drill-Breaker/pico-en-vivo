@@ -45,9 +45,16 @@ th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:lef
 pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
 #toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
 .panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
+#panHabla{border-color:var(--esp)}
+.habla3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.habla3 button{min-height:64px;font-size:16px;font-weight:700;padding:8px 4px}
+.habla3 button.sel{outline:3px solid var(--txt)}
+#hFacil{border-color:#1f6b4a;color:var(--ok)}#hCuesta{border-color:#6b5520;color:var(--esp)}#hNo{border-color:#6b2a2a;color:var(--mal)}
+#hBoca{width:100%;margin-top:6px}#hBoca.sel{border-color:var(--esp);color:var(--esp)}
 a{color:var(--acc)}
 </style>
 <script src="lib-h10.js"></script>
+<script src="pev-comun.js"></script>
 </head>
 <body>
 <header id="chips">
@@ -59,7 +66,7 @@ a{color:var(--acc)}
 
 <section id="pIni">
   <h1>Rampa α1</h1>
-  <div class="sub">Pico en vivo · rampa v1 · busca tu primer umbral con la banda · <a href="./">volver a Pico en vivo</a></div>
+  <div class="sub">Pico en vivo · rampa v1.1 · busca tu primer umbral con la banda · <a href="./">volver a Pico en vivo</a></div>
   <div class="card" id="cardReanudar" hidden>
     <h2>Hay una rampa sin terminar</h2>
     <div class="meta" id="txtReanudar"></div>
@@ -77,7 +84,9 @@ a{color:var(--acc)}
     <label>Cada escalón (min) <input type="number" id="iEsc" min="2" max="6"></label>
     <label>Parar al llegar a (ppm) <input type="number" id="iParar" min="130" max="195"></label>
     <label>Techo de Z2 actual (para comparar) <input type="number" id="iTecho" min="110" max="190"></label>
-    <div class="meta">Descansado, sin hablar y respirando libre. En cada escalón la voz dice «sube un nivel»: sube lo justo para que el pulso suba unos 5–7 ppm. α1 se calcula cada 5 s con los últimos 2 min de latidos.</div>
+    <label class="chk"><input type="checkbox" id="iHabla"> Prueba del habla al final de cada escalón</label>
+    <div class="meta">Prueba del habla: en los últimos 20 s de cada escalón la voz te pide contar del 1 al 20 en voz alta; luego marcas «Fácil», «Cuesta» o «No puedo». Esos segundos no cuentan para α1. Necesita escalones de 3 min o más.</div>
+    <div class="meta">Descansado y respirando libre; fuera de la prueba del habla, no hables. En cada escalón la voz dice «sube un nivel»: sube lo justo para que el pulso suba unos 5–7 ppm. α1 se calcula cada 5 s con los últimos 2 min de latidos.</div>
   </div>
   <button class="pri grande" id="bEmpezar">Empezar calentamiento</button>
   <div class="meta">Las ventanas con 3 % o más de artefactos no cuentan. La prueba vale si α1 cruza 0,75 y la relación pulso–α1 es clara; repítela otro día: si los dos resultados difieren más de 5 ppm, no es confiable.</div>
@@ -87,7 +96,7 @@ a{color:var(--acc)}
   <div id="fase">Calentamiento</div>
   <div class="grid">
     <div class="big"><small>Pulso</small><b id="vHr">—</b></div>
-    <div class="big"><small>α1 (2 min)</small><b id="vA1">—</b></div>
+    <div class="big"><small id="vA1lab">α1 (2 min)</small><b id="vA1">—</b></div>
   </div>
   <div class="datos">
     <div>Próximo escalón<b id="vProx">—</b></div>
@@ -99,8 +108,13 @@ a{color:var(--acc)}
     <div>Escalón<b id="vEsc">—</b></div>
     <div>Latidos<b id="vLat">0</b></div>
   </div>
+  <div class="panel" id="panHabla" hidden>
+    <b id="hTitulo">Prueba del habla</b><div class="meta" id="hInstr">Cuenta del 1 al 20 en voz alta.</div>
+    <div class="habla3"><button id="hFacil">Fácil</button><button id="hCuesta">Cuesta</button><button id="hNo">No puedo</button></div>
+    <button id="hBoca">Tuve que abrir la boca: no</button>
+  </div>
   <div class="card"><h2>α1 y pulso</h2><svg id="graf" viewBox="0 0 340 170"></svg>
-    <div class="meta">Verde: α1. Gris: pulso. Líneas punteadas: α1 0,75 y 0,5.</div></div>
+    <div class="meta">Verde: α1. Gris: pulso. Líneas punteadas: α1 0,75 y 0,5. Franjas azules: prueba del habla (no cuentan). Puntos: fácil, cuesta, no puedo.</div></div>
   <div class="row"><button id="bEscYa">Siguiente escalón ya</button><button class="peligro" id="bTerminar">Terminar rampa</button></div>
   <div class="panel" id="panTerminar" hidden>¿Terminar la rampa ahora?<div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">No</button></div></div>
 </section>
@@ -122,7 +136,8 @@ a{color:var(--acc)}
 const $ = s => document.querySelector(s);
 const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
 const KEY = 'pev_rampa_sesion_v1', KEYCFG = 'pev_rampa_cfg_v1';
-const CFG_DEF = {maquina:'Escaladora', cal:10, esc:3, parar:165, techo:149};
+const CFG_DEF = {maquina:'Escaladora', cal:10, esc:3, parar:165, techo:149, habla:true, hablaSeg:20};
+const HABLA_ASENT = 10000; // 10 s después de hablar para que la respiración se asiente
 const pad = n => String(n).padStart(2,'0');
 function mmss(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
 function hora(t){ const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
@@ -137,9 +152,10 @@ function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !
 
 const cfg = Object.assign({}, CFG_DEF, leerJSON(KEYCFG, {}));
 function guardarCfg(){ try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} }
-function pintarIni(){ $('#iMaquina').value = cfg.maquina; $('#iCal').value = cfg.cal; $('#iEsc').value = cfg.esc; $('#iParar').value = cfg.parar; $('#iTecho').value = cfg.techo; }
+function pintarIni(){ $('#iMaquina').value = cfg.maquina; $('#iCal').value = cfg.cal; $('#iEsc').value = cfg.esc; $('#iParar').value = cfg.parar; $('#iTecho').value = cfg.techo; $('#iHabla').checked = !!cfg.habla; }
 [['#iCal','cal',3,30],['#iEsc','esc',2,6],['#iParar','parar',130,195],['#iTecho','techo',110,190]].forEach(([id,k,lo,hi]) =>
   $(id).addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= lo && v <= hi) cfg[k] = v; guardarCfg(); pintarIni(); }));
+$('#iHabla').addEventListener('change', e => { cfg.habla = e.target.checked; guardarCfg(); });
 $('#iMaquina').addEventListener('change', e => { cfg.maquina = e.target.value.slice(0, 40) || CFG_DEF.maquina; guardarCfg(); });
 
 /* ===== voz ===== */
@@ -208,27 +224,52 @@ if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; const p = 
 /* ===== sesión ===== */
 let S = null;
 function nueva(){ const t = ahora();
-  return {app:'pico-rampa', v:'1', inicio:t, fin:null, cfg:Object.assign({}, cfg), banda: dev ? (dev.name || '?') : null,
-    fase:'cal', escalones:[], hr:[], rr:[], a1:[], resp:[], avisos:[], paro:null, diag:{latidos:0, desconexiones:0, oculto:[]}}; }
+  return {app:'pico-rampa', v:'1.1', inicio:t, fin:null, cfg:Object.assign({}, cfg), banda: dev ? (dev.name || '?') : null,
+    fase:'cal', escalones:[], hr:[], rr:[], a1:[], resp:[], habla:[], avisos:[], paro:null, diag:{latidos:0, desconexiones:0, oculto:[]}}; }
 function guardarLocal(){ if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 function escalonActual(){ return S.escalones.length; }
 function inicioFase(){ return S.escalones.length ? S.escalones[S.escalones.length-1][0] : S.inicio; }
 function proxEscalonEn(){ const t = ahora(); return S.fase === 'cal' ? S.inicio + S.cfg.cal*60000 - t : inicioFase() + S.cfg.esc*60000 - t; }
 function subirEscalon(t){
   S.fase = 'rampa'; S.escalones.push([t, S.escalones.length + 1]); pitido();
-  decir(S.escalones.length === 1 ? 'Empieza la rampa. Sube un nivel. Escalón 1.' : 'Sube un nivel. Escalón ' + S.escalones.length + '.');
+  const pend = hablaPendiente(), marca = pend && !pend.resp ? ' Marca cómo hablaste.' : '';
+  decir((S.escalones.length === 1 ? 'Empieza la rampa. Sube un nivel. Escalón 1.' : 'Sube un nivel. Escalón ' + S.escalones.length + '.') + marca);
   guardarLocal();
 }
+/* ===== prueba del habla ===== */
+const HABLA_TXT = {facil:'fácil', cuesta:'cuesta', nopuede:'no puedo'};
+function ventanaConHabla(t){ return (S.habla || []).some(h => h.t0 < t && h.t0 + S.cfg.hablaSeg*1000 + HABLA_ASENT > t - 120000); }
+function hablaPendiente(){ const h = (S && S.habla || [])[(S && S.habla || []).length - 1]; if (!h) return null;
+  const fin = h.t0 + S.cfg.hablaSeg*1000; return ahora() - fin < 75000 ? h : null; }
+function empezarHabla(t){ const esc = S.fase === 'cal' ? 0 : escalonActual();
+  S.habla.push({esc, t0:t, resp:null, boca:false, tResp:null}); pitido();
+  decir('Prueba del habla. Cuenta del uno al veinte en voz alta.'); guardarLocal(); pintarHabla(); }
+function responderHabla(r){ const h = hablaPendiente(); if (!h) return; h.resp = r; h.tResp = ahora(); guardarLocal(); pintarHabla(); }
+function bocaHabla(){ const h = hablaPendiente(); if (!h) return; h.boca = !h.boca; guardarLocal(); pintarHabla(); }
+function pintarHabla(){ const h = S && !S.fin ? hablaPendiente() : null, p = $('#panHabla');
+  if (!h){ p.hidden = true; return; } p.hidden = false;
+  $('#hTitulo').textContent = 'Prueba del habla · ' + (h.esc ? 'escalón ' + h.esc : 'calentamiento');
+  $('#hInstr').textContent = ahora() < h.t0 + S.cfg.hablaSeg*1000 ? 'Cuenta del 1 al 20 en voz alta, ahora.' : h.resp ? 'Marcado: ' + HABLA_TXT[h.resp] + '. Puedes cambiarlo.' : '¿Cómo te fue contando?';
+  [['#hFacil','facil'],['#hCuesta','cuesta'],['#hNo','nopuede']].forEach(([id,k]) => $(id).classList.toggle('sel', h.resp === k));
+  const b = $('#hBoca'); b.textContent = 'Tuve que abrir la boca: ' + (h.boca ? 'sí' : 'no'); b.classList.toggle('sel', h.boca); }
+$('#hFacil').onclick = () => responderHabla('facil');
+$('#hCuesta').onclick = () => responderHabla('cuesta');
+$('#hNo').onclick = () => responderHabla('nopuede');
+$('#hBoca').onclick = bocaHabla;
+
 let ultGuardado = 0, ultCalc = 0, bajo075 = 0, avisado075 = false, artMalos = 0, ultArtAviso = 0;
 function tick(){
   pintarFC();
   if (!S || S.fin) return;
   const t = ahora();
   if (proxEscalonEn() <= 0) subirEscalon(t);
+  if (S.cfg.habla){ const esc = S.fase === 'cal' ? 0 : escalonActual(), falta = proxEscalonEn();
+    if (falta > 0 && falta <= S.cfg.hablaSeg*1000 && !S.habla.some(h => h.esc === esc)) empezarHabla(t); }
   if (t - ultCalc >= 5000){ ultCalc = t;
-    const w = H10.ventana(S.rr, t, 120), A = H10.alfa1(w);
-    if (A.a1 != null){ S.a1.push([t, A.a1, A.artPct, A.hr, A.vale ? 1 : 0, S.fase === 'rampa' ? escalonActual() : 0]);
-      if (S.fase === 'rampa' && A.vale && A.a1 < 0.75) bajo075++; else if (A.vale) bajo075 = 0;
+    const w = H10.ventana(S.rr, t, 120), A = H10.alfa1(w), habla = S.cfg.habla && ventanaConHabla(t);
+    A.habla = habla;
+    if (A.a1 != null){ S.a1.push([t, A.a1, A.artPct, A.hr, A.vale ? 1 : 0, S.fase === 'rampa' ? escalonActual() : 0, habla ? 1 : 0]);
+      if (habla) {} else if (S.fase === 'rampa' && A.vale && A.a1 < 0.75) bajo075++; else if (A.vale) bajo075 = 0;
       if (bajo075 >= 3 && !avisado075){ avisado075 = true; decir('Alfa uno bajó de cero setenta y cinco con pulso ' + Math.round(A.hr) + '. Sigue la rampa.'); }
       if (A.artPct >= 3) artMalos++; else artMalos = 0;
       if (artMalos >= 3 && t - ultArtAviso > 120000){ ultArtAviso = t; decir('Muchos artefactos. Ajusta y humedece la banda.'); } }
@@ -239,7 +280,7 @@ function tick(){
   if (S.fase === 'rampa' && m != null && m >= S.cfg.parar){ S.paro = {t, hr: Math.round(m), motivo: 'llegó a ' + S.cfg.parar};
     decir('Llegaste a ' + S.cfg.parar + '. Fin de la rampa. Baja a nivel suave y camina cinco minutos.'); terminar(); return; }
   if (t - ultGuardado > 15000){ ultGuardado = t; guardarLocal(); }
-  pintarReloj();
+  pintarReloj(); pintarHabla();
 }
 setInterval(tick, 1000);
 function pintarReloj(){ if (!S) return; const t = ahora();
@@ -250,7 +291,8 @@ function pintarReloj(){ if (!S) return; const t = ahora();
   $('#fase').textContent = S.fase === 'cal' ? 'Calentamiento · ' + S.cfg.maquina : 'Escalón ' + escalonActual() + ' · ' + S.cfg.maquina; }
 function pintarVivo(A, R){
   const el = $('#vA1');
-  if (A && A.a1 != null){ el.textContent = f2(A.a1); el.style.color = !A.vale ? 'var(--mut)' : A.a1 >= 0.75 ? 'var(--ok)' : A.a1 >= 0.5 ? 'var(--esp)' : 'var(--mal)'; }
+  $('#vA1lab').textContent = A && A.habla ? 'α1 · pausa por habla' : 'α1 (2 min)';
+  if (A && A.a1 != null){ el.textContent = f2(A.a1); el.style.color = !A.vale || A.habla ? 'var(--mut)' : A.a1 >= 0.75 ? 'var(--ok)' : A.a1 >= 0.5 ? 'var(--esp)' : 'var(--mal)'; }
   else el.textContent = '…';
   $('#vArt').textContent = A && A.artPct != null ? f1(A.artPct) + ' %' : '—';
   $('#vResp').textContent = R ? Math.round(R.rpm) + (R.dudosa ? '?' : '') : '—';
@@ -263,7 +305,11 @@ function grafico(sel){
   const hrs = S.a1.map(p => p[3]), hlo = Math.min(90, ...hrs), hhi = Math.max(180, ...hrs), yH = h => B - (B - T) * (h - hlo) / (hhi - hlo);
   const pa = S.a1.map(p => x(p[0]).toFixed(1) + ',' + yA(p[1]).toFixed(1)).join(' '), ph = S.a1.map(p => x(p[0]).toFixed(1) + ',' + yH(p[3]).toFixed(1)).join(' ');
   const esc = S.escalones.map(e => '<line x1="' + x(e[0]).toFixed(1) + '" x2="' + x(e[0]).toFixed(1) + '" y1="' + T + '" y2="' + B + '" stroke="#262a33"/>').join('');
-  g.innerHTML = esc +
+  const col = {facil:'#3ecf8e', cuesta:'#f5c04a', nopuede:'#ff6b6b'};
+  const hab = (S.habla || []).map(h => { const a = x(h.t0), b = x(Math.min(t1, h.t0 + S.cfg.hablaSeg*1000 + HABLA_ASENT));
+    return '<rect class="franja" x="' + a.toFixed(1) + '" y="' + T + '" width="' + Math.max(1, b - a).toFixed(1) + '" height="' + (B - T) + '" fill="#5aa9ff" opacity=".15"/>' +
+      (h.resp ? '<circle class="pHabla" cx="' + a.toFixed(1) + '" cy="' + (T + 5) + '" r="4" fill="' + col[h.resp] + '"/>' : ''); }).join('');
+  g.innerHTML = esc + hab +
     '<line x1="' + L + '" x2="' + (W-6) + '" y1="' + yA(0.75) + '" y2="' + yA(0.75) + '" stroke="#3ecf8e" stroke-dasharray="4 4" opacity=".6"/>' +
     '<line x1="' + L + '" x2="' + (W-6) + '" y1="' + yA(0.5) + '" y2="' + yA(0.5) + '" stroke="#f5c04a" stroke-dasharray="4 4" opacity=".6"/>' +
     '<text x="2" y="' + (yA(0.75)+4) + '" fill="#9a9caa" font-size="10">0,75</text><text x="2" y="' + (yA(0.5)+4) + '" fill="#9a9caa" font-size="10">0,5</text>' +
@@ -273,16 +319,33 @@ function grafico(sel){
 }
 
 /* ===== resultado ===== */
-function puntosRampa(s){ return s.a1.filter(p => p[5] > 0).map(p => ({t:p[0], a1:p[1], artPct:p[2], hr:p[3], vale:!!p[4], esc:p[5]})); }
+function puntosRampa(s){ return s.a1.filter(p => p[5] > 0).map(p => ({t:p[0], a1:p[1], artPct:p[2], hr:p[3], vale:!!p[4] && !p[6], esc:p[5]})); }
 function calcular(s){
   const pts = puntosRampa(s), U = H10.umbrales(pts);
   const porEsc = s.escalones.map((e, i) => { const t0 = e[0], t1 = i + 1 < s.escalones.length ? s.escalones[i+1][0] : (s.fin || ahora());
     const hs = s.hr.filter(h => h[0] >= t0 && h[0] < t1).map(h => h[1]), ps = s.a1.filter(p => p[0] >= t0 && p[0] < t1);
-    const u = ps[ps.length-1]; return {n:e[1], dur:(t1-t0)/1000, hr: hs.length ? Math.round(hs.reduce((a,b)=>a+b,0)/hs.length) : null,
-      a1: u ? u[1] : null, art: u ? u[2] : null, vale: u ? !!u[4] : false}; });
+    const limpias = ps.filter(p => !p[6]), u = limpias[limpias.length-1] || null, hab = (s.habla || []).find(h => h.esc === e[1]) || null;
+    // pulso de referencia para el habla: el minuto antes de empezar a contar
+    const hh = hab ? s.hr.filter(h => h[0] >= hab.t0 - 60000 && h[0] < hab.t0).map(h => h[1]) : [];
+    return {n:e[1], dur:(t1-t0)/1000, hr: hs.length ? Math.round(hs.reduce((a,b)=>a+b,0)/hs.length) : null,
+      a1: u ? u[1] : null, art: u ? u[2] : null, vale: u ? !!u[4] : false,
+      habla: hab ? hab.resp : null, boca: hab ? hab.boca : false, hrHabla: hh.length ? Math.round(hh.reduce((a,b)=>a+b,0)/hh.length) : null}; });
   const todos = H10.limpiarRR(s.rr.map(r => r[1])), artTot = s.rr.length ? 100 * todos.art / s.rr.length : null;
   const rs = s.resp.filter(r => !r[2]).map(r => r[1]);
-  return {U, porEsc, artTot, pts, resp: rs.length ? H10.mediana(rs) : null};
+  return {U, porEsc, artTot, pts, resp: rs.length ? H10.mediana(rs) : null, H: umbralHabla(porEsc, U, s)};
+}
+function umbralHabla(porEsc, U, s){
+  const res = porEsc.filter(e => e.habla && e.hrHabla != null), cal = (s.habla || []).find(h => h.esc === 0);
+  const H = {usada: !!(s.cfg.habla || (s.habla || []).length), n: res.length, cal: cal ? cal.resp : null, hr:null, tipo:null, de:null, a:null, nopuede:null, boca:null, dif:null, coincide:null};
+  if (!H.usada) return H;
+  const k = res.findIndex(e => e.habla !== 'facil');
+  if (k > 0){ H.hr = Math.round((res[k-1].hrHabla + res[k].hrHabla) / 2); H.tipo = 'entre'; H.de = res[k-1].n; H.a = res[k].n; }
+  else if (k === 0){ H.hr = res[0].hrHabla; H.tipo = 'menos'; H.a = res[0].n; }
+  else if (res.length){ H.hr = res[res.length-1].hrHabla; H.tipo = 'mas'; H.de = res[res.length-1].n; }
+  const np = res.find(e => e.habla === 'nopuede'); if (np) H.nopuede = np.hrHabla;
+  const bc = porEsc.find(e => e.boca && e.hrHabla != null); if (bc) H.boca = bc.hrHabla;
+  if (H.hr != null && H.tipo === 'entre' && U && U.ok){ H.dif = H.hr - U.hr075; H.coincide = Math.abs(H.dif) <= 8; }
+  return H;
 }
 function resumenTexto(){
   const s = S, R = calcular(s), U = R.U, fin = s.fin || ahora(), L = [];
@@ -293,26 +356,44 @@ function resumenTexto(){
     L.push('Confianza: ' + (U.fiable ? 'buena' : 'baja: ' + U.motivo) + ' · r² ' + f2(U.r2) + ' · ' + U.n + ' ventanas válidas');
     L.push('Contra tu techo de Z2 (' + s.cfg.techo + '): ' + (U.hr075 > s.cfg.techo ? '+' : '') + (U.hr075 - s.cfg.techo) + ' ppm');
   } else L.push('Sin resultado: ' + U.motivo);
-  L.push('Por escalón (FC media · α1 al final · artefactos):');
-  R.porEsc.forEach(e => L.push(' ' + e.n + ': ' + mmss(e.dur) + ' · ' + (e.hr || '—') + ' ppm · α1 ' + (e.a1 != null ? f2(e.a1) : '—') + ' · ' + (e.art != null ? f1(e.art) + ' %' : '—') + (e.vale ? '' : ' (no vale)')));
+  const H = R.H;
+  if (H.usada){
+    L.push('Prueba del habla (contar del 1 al 20 al final de cada escalón)' + (H.cal ? ' · calentamiento: ' + HABLA_TXT[H.cal] : '') + ':');
+    if (!H.n) L.push(' Sin respuestas marcadas.');
+    else {
+      if (H.tipo === 'entre') L.push(' Umbral del habla: ' + H.hr + ' ppm (entre el escalón ' + H.de + ' «fácil» y el ' + H.a + ' «' + HABLA_TXT[R.porEsc.find(e => e.n === H.a).habla] + '»)');
+      else if (H.tipo === 'menos') L.push(' Umbral del habla: ' + H.hr + ' ppm o menos (ya costaba en el primer escalón marcado)');
+      else L.push(' Umbral del habla: más de ' + H.hr + ' ppm (siempre fue fácil)');
+      if (H.dif != null) L.push(' Contra α1 0,75: ' + (H.dif > 0 ? '+' : '') + H.dif + ' ppm · ' + (H.coincide ? 'coinciden' : 'no coinciden: repite la rampa otro día'));
+      L.push(' No pudiste hablar: ' + (H.nopuede != null ? 'desde ' + H.nopuede + ' ppm' : 'nunca'));
+      L.push(' Abriste la boca: ' + (H.boca != null ? 'desde ' + H.boca + ' ppm' : 'nunca'));
+    }
+  }
+  L.push('Por escalón (FC media · α1 al final · artefactos' + (H.usada ? ' · habla' : '') + '):');
+  R.porEsc.forEach(e => L.push(' ' + e.n + ': ' + mmss(e.dur) + ' · ' + (e.hr || '—') + ' ppm · α1 ' + (e.a1 != null ? f2(e.a1) : '—') + ' · ' + (e.art != null ? f1(e.art) + ' %' : '—') + (e.vale ? '' : ' (no vale)') +
+    (H.usada ? ' · ' + (e.habla ? HABLA_TXT[e.habla] : '—') + (e.boca ? ', boca' : '') : '')));
   L.push('Banda: ' + s.diag.latidos + ' latidos · artefactos ' + (R.artTot != null ? f1(R.artTot) + ' %' : '—') + ' · desconexiones ' + s.diag.desconexiones +
     (R.resp != null ? ' · respiración (RR, experimental) ' + Math.round(R.resp) + '/min' : ''));
   return L.join('\n');
 }
 function pintarTabla(){ const R = calcular(S);
-  $('#tabla').innerHTML = '<tr><th>#</th><th>Dur.</th><th>FC</th><th>α1</th><th>Art.</th></tr>' +
-    R.porEsc.map(e => '<tr><td>' + e.n + '</td><td>' + mmss(e.dur) + '</td><td>' + (e.hr || '—') + '</td><td>' + (e.a1 != null ? f2(e.a1) : '—') + '</td><td>' + (e.art != null ? f1(e.art) + ' %' : '—') + '</td></tr>').join(''); }
-function terminar(){ if (!S || S.fin) return; S.fin = ahora(); S.resultado = calcular(S).U; guardarLocal(); try { wl && wl.release(); } catch(e) {} mostrarFin(); }
+  const cor = {facil:'F', cuesta:'C', nopuede:'N'};
+  $('#tabla').innerHTML = '<tr><th>#</th><th>Dur.</th><th>FC</th><th>α1</th><th>Art.</th><th>Habla</th></tr>' +
+    R.porEsc.map(e => '<tr><td>' + e.n + '</td><td>' + mmss(e.dur) + '</td><td>' + (e.hr || '—') + '</td><td>' + (e.a1 != null ? f2(e.a1) : '—') + '</td><td>' + (e.art != null ? f1(e.art) + ' %' : '—') + '</td><td>' + (e.habla ? cor[e.habla] + (e.boca ? ' b' : '') : '—') + '</td></tr>').join('') +
+    '<tr><td colspan="6" style="text-align:left;color:var(--mut)">Habla: F fácil · C cuesta · N no puedo · b abrió la boca. FC media de todo el escalón.</td></tr>'; }
+function terminar(){ if (!S || S.fin) return; S.fin = ahora(); const C = calcular(S); S.resultado = C.U; S.resultadoHabla = C.H; $('#panHabla').hidden = true; guardarLocal(); try { wl && wl.release(); } catch(e) {} mostrarFin(); }
 function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla(); grafico('#grafFin'); }
 
 /* ===== botones ===== */
-$('#bEmpezar').onclick = () => { if (!dev) toast('Sin banda no hay α1: conéctala primero.'); S = nueva(); ultCalc = 0; bajo075 = 0; avisado075 = false; artMalos = 0;
+$('#bEmpezar').onclick = () => { if (!dev) toast('Sin banda no hay α1: conéctala primero.');
+  if (cfg.habla && cfg.esc < 3){ cfg.esc = 3; guardarCfg(); pintarIni(); toast('Con la prueba del habla los escalones son de 3 min o más: usaré 3.'); }
+  S = nueva(); ultCalc = 0; bajo075 = 0; avisado075 = false; artMalos = 0;
   mostrar('pVivo'); pedirWake(); pitido(); decir('Calentamiento de ' + cfg.cal + ' minutos. Suave.'); guardarLocal(); pintarReloj(); };
 $('#bEscYa').onclick = () => { if (S && !S.fin) { if (S.fase === 'cal') S.cfg.cal = (ahora() - S.inicio) / 60000; subirEscalon(ahora()); } };
 $('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
 $('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
 $('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
-$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; mostrar('pVivo'); pedirWake(); pintarReloj(); };
+$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; S.habla = S.habla || []; if (S.cfg.hablaSeg == null) S.cfg.hablaSeg = 20; mostrar('pVivo'); pedirWake(); pintarReloj(); };
 function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-rampa_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
 function blob(){ return new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type:'application/json'}); }
 function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -335,12 +416,13 @@ function arranque(){
   pintarIni(); mostrar('pIni');
   const s = leerJSON(KEY, null);
   if (s && s.app === 'pico-rampa' && !s.fin){ $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = 'Empezó ' + fecha(s.inicio) + ' a las ' + hora(s.inicio) + ' · ' + s.escalones.length + ' escalones.'; }
-  else if (s && s.app === 'pico-rampa' && s.fin){ S = s; mostrarFin(); }
+  else if (s && s.app === 'pico-rampa' && s.fin){ S = s; S.habla = S.habla || []; if (S.cfg.hablaSeg == null) S.cfg.hablaSeg = 20; mostrarFin(); }
   else $('#cardReanudar').hidden = true;
 }
 arranque();
 if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rampa = {onHRData, tick, terminar, calcular, resumenTexto, get S(){ return S; }};
+window.__sesionActiva = () => !!(S && !S.fin);
+window.__rampa = {onHRData, tick, terminar, calcular, resumenTexto, responderHabla, get S(){ return S; }};
 </script>
 </body>
 </html>
