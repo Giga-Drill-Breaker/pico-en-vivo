@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · Salida externa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:10px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button.sel{outline:2px solid var(--acc)}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:40px;padding:6px;font-size:14px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+input,select{background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px;font-size:16px}
+input[type=number]{width:96px}
+input[type=file]{width:100%;font-size:14px;margin:6px 0}
+label.chk{justify-content:flex-start}label.chk input{width:22px;height:22px}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
+.lista div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px;align-items:center}
+.lista button{min-height:34px;padding:4px 8px;font-size:12px}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
+a{color:var(--acc)}
+</style>
+<script src="lib-gps.js"></script>
+<script src="lib-pev.js"></script>
+<script src="pev-comun.js"></script>
+</head>
+<body>
+<header id="chips" style="position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:6px 10px;background:#000;border-bottom:1px solid #15171c"></header>
+<main>
+  <h1>Salida externa</h1>
+  <div class="sub">Pico en vivo · lo que grabaste con el Garmin o el Polar · <a href="./">← Inicio</a></div>
+
+  <div class="card">
+    <div class="seg" id="segForma"><button data-f="arch">Archivo GPX o TCX</button><button data-f="mano">A mano</button></div>
+  </div>
+
+  <section id="bArch">
+    <div class="card">
+      <h2>1 · Elige el archivo</h2>
+      <input type="file" id="fTrack" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml">
+      <div class="meta">Garmin Connect › actividad › ⚙ › Exportar a GPX o TCX. El TCX trae el pulso. El archivo se lee aquí mismo: no se guardan coordenadas, solo distancias, desniveles, tiempos y pulso.</div>
+      <div class="meta" id="errTrack" style="color:var(--mal)"></div>
+    </div>
+    <div class="card" id="cardRes" hidden>
+      <h2>2 · Revisa</h2>
+      <pre id="resTrack"></pre>
+      <label>Nombre <input type="text" id="iNombre" maxlength="50" style="width:60%"></label>
+      <label>Tipo <select id="iMod"><option value="trail">Caminata de montaña / trail</option><option value="correr">Correr</option><option value="bici">Bici</option><option value="otra">Otra</option></select></label>
+      <label>Subida real (m, si la sabes) <input type="number" id="iUp" min="0" max="9000" step="1" placeholder="GPS"></label>
+      <label>Bajada real (m, si la sabes) <input type="number" id="iDn" min="0" max="9000" step="1" placeholder="GPS"></label>
+      <label class="chk"><input type="checkbox" id="iFc" checked> Usar el pulso de este archivo</label>
+      <div class="meta">La altura del reloj por GPS suele inflar o recortar el desnivel. Si tienes el dato bueno (el del recorrido o el barómetro), ponlo: corrige todas las subidas y bajadas en proporción. Desmarca el pulso si el reloj falló (como en Valle de Dios).</div>
+      <div class="row"><button class="pri" id="bGuardarArch">Guardar en mi registro</button></div>
+    </div>
+  </section>
+
+  <section id="bMano" hidden>
+    <div class="card">
+      <h2>Salida a mano</h2>
+      <label>Fecha <input type="date" id="mFecha"></label>
+      <label>Hora de inicio <input type="time" id="mHora" value="07:00"></label>
+      <label>Nombre <input type="text" id="mNombre" maxlength="50" style="width:60%"></label>
+      <label>Tipo <select id="mMod"><option value="trail">Caminata de montaña / trail</option><option value="correr">Correr</option><option value="bici">Bici</option><option value="otra">Otra</option></select></label>
+      <label>Distancia (km) <input type="number" id="mKm" min="0" max="200" step="0.01"></label>
+      <label>Subida (m) <input type="number" id="mUp" min="0" max="9000" step="1"></label>
+      <label>Bajada (m) <input type="number" id="mDn" min="0" max="9000" step="1"></label>
+      <label>Tiempo en movimiento (h:mm) <input type="text" id="mMin" placeholder="2:30" style="width:96px"></label>
+      <label>Pulso medio (opcional) <input type="number" id="mFc" min="60" max="210" step="1"></label>
+      <div class="meta">Una salida a mano cuenta la mitad que un archivo para tu ritmo: no se sabe qué parte fue subida y qué parte bajada.</div>
+      <div class="row"><button class="pri" id="bGuardarMano">Guardar en mi registro</button></div>
+      <div class="meta" id="errMano" style="color:var(--mal)"></div>
+    </div>
+  </section>
+
+  <div class="card">
+    <h2>Salidas guardadas</h2>
+    <div class="lista" id="lista"></div>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT = null;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 3500); }
+const MODS = {trail: 'Caminata de montaña', correr: 'Correr', bici: 'Bici', otra: 'Otra'};
+let forma = 'arch', pts = null, A = null, nombreArch = '';
+
+document.querySelectorAll('#segForma button').forEach(b => b.onclick = () => { forma = b.dataset.f; pintar(); });
+function pintar(){ document.querySelectorAll('#segForma button').forEach(b => b.classList.toggle('sel', b.dataset.f === forma));
+  $('#bArch').hidden = forma !== 'arch'; $('#bMano').hidden = forma !== 'mano'; pintarLista(); }
+
+/* ===== archivo ===== */
+function analizar(){ if (!pts) return null;
+  const up = +$('#iUp').value, dn = +$('#iDn').value, usarFc = $('#iFc').checked;
+  const P = usarFc ? pts : pts.map(p => Object.assign({}, p, {hr: null}));
+  return PEV.analizarTrack(P, {subidaReal: up > 0 ? up : null, bajadaReal: dn > 0 ? dn : null}); }
+function pintarRes(){ A = analizar(); if (!A) return; const d = new Date(A.ini), mod = $('#iMod').value;
+  const L = [d.toLocaleDateString('es-DO') + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' · ' + pts.length + ' puntos',
+    f1(A.km) + ' km · +' + A.up + ' / −' + A.dn + ' m' + (A.up !== A.upGps || A.dn !== A.dnGps ? ' (GPS: +' + A.upGps + ' / −' + A.dnGps + ')' : '') + (A.tieneEle ? '' : ' · el archivo no trae altura'),
+    'En movimiento ' + PEV.dur(A.min) + ' de ' + PEV.dur(A.minTotal) + (A.fc ? ' · FC media ' + A.fc + ' · máx ' + A.fcMax : ' · sin pulso')];
+  if (mod === 'bici' || mod === 'otra') L.push('Queda en el registro, pero no cuenta para tu ritmo de caminar en el trillo.');
+  else {
+    L.push('Para tu modelo: ' + A.muestras.sub.length + ' tramos de subida (ritmo de esta salida ' + PEV.dur(A.rSes).replace(/^0:/, '') + ' min/km-e), ' + A.muestras.baj.length + ' bajadas' + (A.muestras.baj.length ? ' (factor ' + A.muestras.baj.map(b => Math.round(b.F)).join(', ') + ')' : '') +
+      (mod === 'correr' ? ', ' + A.muestras.llano.length + ' tramos llanos' : ''));
+  }
+  $('#resTrack').textContent = L.join('\n'); $('#cardRes').hidden = false; }
+$('#fTrack').onchange = async e => { const f = e.target.files && e.target.files[0]; $('#errTrack').textContent = ''; $('#cardRes').hidden = true; pts = null; if (!f) return;
+  try { const txt = await f.text(); pts = PEV.parseTrack(txt); } catch(err) { pts = null; }
+  if (!pts || pts.length < 10) { $('#errTrack').textContent = 'No encontré un recorrido con horas en ese archivo (¿es un GPX de ruta sin tiempos?).'; pts = null; return; }
+  nombreArch = f.name.replace(/\.(gpx|tcx)$/i, ''); $('#iNombre').value = /^activity_\d+$/i.test(nombreArch) ? '' : nombreArch.slice(0, 50);
+  $('#iUp').value = ''; $('#iDn').value = ''; $('#iFc').checked = true; pintarRes(); };
+['#iUp', '#iDn', '#iFc', '#iMod'].forEach(id => $(id).addEventListener('change', pintarRes));
+$('#bGuardarArch').onclick = () => { A = analizar(); if (!A) return; const mod = $('#iMod').value, cuenta = mod === 'trail' || mod === 'correr';
+  const m = cuenta ? {sub: A.muestras.sub, baj: A.muestras.baj, llano: mod === 'correr' ? A.muestras.llano : []} : {};
+  const e = {id: 'salida-' + A.ini, app: 'pev', tipo: 'salida', modalidad: mod, nombre: $('#iNombre').value.trim() || MODS[mod], ini: A.ini, fin: A.fin, min: A.min, km: A.km, up: A.up, dn: A.dn,
+    kmE: +(A.km + A.up / 100 + A.dn / 150).toFixed(2), fc: A.fc, fcMax: A.fcMax, fuente: 'archivo', muestras: m, extra: {upGps: A.upGps, dnGps: A.dnGps, rSes: A.rSes, minTotal: A.minTotal}};
+  PEV.agregar(e); toast('Guardada: ' + e.nombre + '. Mira tu ritmo en el Inicio.'); $('#cardRes').hidden = true; $('#fTrack').value = ''; pts = null; pintarLista(); };
+
+/* ===== a mano ===== */
+(function(){ const d = new Date(); $('#mFecha').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); })();
+$('#bGuardarMano').onclick = () => {
+  const km = +$('#mKm').value, up = Math.round(+$('#mUp').value || 0), dn = Math.round(+$('#mDn').value || 0), mm = String($('#mMin').value).trim().match(/^(\d{1,2}):(\d{2})$/), fc = Math.round(+$('#mFc').value) || null;
+  const mod = $('#mMod').value, fe = $('#mFecha').value, ho = $('#mHora').value || '07:00';
+  if (!(km > 0) || !mm || !fe) { $('#errMano').textContent = 'Faltan la fecha, la distancia o el tiempo (h:mm).'; return; }
+  const min = (+mm[1]) * 60 + (+mm[2]), ini = Date.parse(fe + 'T' + ho + ':00'); $('#errMano').textContent = '';
+  const m = {};
+  if (mod === 'trail' || mod === 'correr') {
+    const g = (up - dn) / (km * 1000);
+    if (mod === 'correr' && Math.abs(g) < 0.02 && up + dn < km * 25) m.llano = [{p: Math.round(min * 60 / km), fc}];
+    else m.sub = [{kmE: km + up / 100 + dn / 150, min, fc, peso: 0.5}];
+  }
+  const e = {id: 'salida-' + ini, app: 'pev', tipo: 'salida', modalidad: mod, nombre: $('#mNombre').value.trim() || MODS[mod], ini, fin: ini + min * 60000, min, km, up, dn,
+    kmE: +(km + up / 100 + dn / 150).toFixed(2), fc, fuente: 'a mano', muestras: m};
+  PEV.agregar(e); toast('Guardada: ' + e.nombre + '.'); pintarLista(); };
+
+/* ===== lista ===== */
+let borrar = null;
+function pintarLista(){ const R = PEV.registro().filter(e => e.tipo === 'salida').reverse();
+  $('#lista').innerHTML = R.length ? R.map(e => { const d = new Date(e.ini);
+    return '<div><span>' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' · ' + escH(e.nombre) + '<br><span class="meta">' + f1(e.km || 0) + ' km · +' + (e.up || 0) + ' / −' + (e.dn || 0) + ' m · ' + PEV.dur(e.min) + (e.fc ? ' · FC ' + e.fc : '') + ' · ' + escH(e.fuente || '') + '</span></span>' +
+      '<button class="peligro" data-del="' + escH(e.id) + '">' + (borrar === e.id ? '¿Seguro?' : 'Quitar') + '</button></div>'; }).join('')
+    : '<div><span class="meta">Todavía ninguna.</span></div>'; }
+$('#lista').addEventListener('click', e => { const id = e.target.dataset.del; if (!id) return;
+  if (borrar !== id) { borrar = id; pintarLista(); setTimeout(() => { if (borrar === id) { borrar = null; pintarLista(); } }, 4000); return; }
+  PEV.escribir(PEV.K.reg, PEV.registro().filter(x => x.id !== id)); borrar = null; toast('Quitada del registro.'); pintarLista(); });
+
+pintar();
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__salida = {analizar, get A(){ return A; }};
+</script>
+</body>
+</html>

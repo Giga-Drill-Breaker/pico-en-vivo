@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · Cardio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mods button{min-height:44px;padding:6px;font-size:13px}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button.sel{outline:3px solid var(--txt)}
+.grande{display:block;width:100%;font-size:20px;padding:16px;margin:10px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+input[type=number],input[type=text]{background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px;width:84px}
+label.chk{justify-content:flex-start} label.chk input{width:22px;height:22px}
+.opc{display:flex;gap:6px}.opc button{flex:1;min-height:40px;padding:6px;font-size:14px}
+#chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#000;border-bottom:1px solid #15171c}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}
+.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.esp{border-color:#6b5520;color:var(--esp)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.big{background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.big small{display:block;color:var(--mut);font-size:12px}
+.big b{display:block;font-size:48px;line-height:1.1;font-weight:800}
+.datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.datos div{background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:12px;color:var(--mut)}
+.datos b{display:block;font-size:20px;color:var(--txt)}
+#fase{font-size:18px;font-weight:700;text-align:center;margin:6px 0}
+svg{width:100%;height:auto;background:#0b0c10;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:4px 3px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
+.panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
+#tenue{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#333;align-items:center;justify-content:center;text-align:center;font-size:14px}
+a{color:var(--acc)}
+</style>
+<script src="lib-h10.js"></script>
+<script src="lib-gps.js"></script>
+<script src="pev-comun.js"></script>
+<script src="lib-pev.js"></script>
+</head>
+<body>
+<header id="chips">
+  <span class="chip" id="cBanda">Banda —</span>
+  <span class="chip" id="cGps">GPS —</span>
+  <span class="chip" id="cPant">Pantalla —</span>
+  <span class="chip" id="cBat">Batería —</span>
+</header>
+<main>
+
+<section id="pIni">
+  <h1 id="tTitulo">Trote zona 2</h1>
+  <div class="sub">Pico en vivo · cardio v2 · pulso bajo control, sesión tras sesión · <a href="./">← Inicio</a></div>
+  <div class="card">
+    <h2>Modalidad</h2>
+    <div class="mods" id="oMod"><button data-v="correr">Correr</button><button data-v="bici">Bici de calle</button><button data-v="estatica">Bici estática</button><button data-v="eliptica">Elíptica</button><button data-v="boxeo">Boxeo / cuerda</button></div>
+    <div class="meta" id="txtMod" style="margin-top:6px"></div>
+  </div>
+  <div class="card" id="cardReanudar" hidden>
+    <h2>Hay un trote sin terminar</h2>
+    <div class="meta" id="txtReanudar"></div>
+    <div class="row"><button class="pri" id="bReanudar">Seguir ese trote</button></div>
+  </div>
+  <div class="card">
+    <h2>1 · Banda</h2>
+    <div class="meta">H10 o H9. Humedece los electrodos. <b id="fcIni">— ppm</b></div>
+    <div class="row"><button id="bBanda">Conectar banda</button><button id="bProbarVoz">Probar voz</button></div>
+  </div>
+  <div class="card">
+    <h2>2 · Antes de salir</h2>
+    <label>Temperatura (°C, opcional) <input type="number" id="iTemp" min="5" max="45" step="1"></label>
+    <div class="meta">Durmiste</div>
+    <div class="opc" id="oSueno"><button data-v="bien">Bien</button><button data-v="regular">Regular</button><button data-v="mal">Mal</button></div>
+    <div class="meta" style="margin-top:6px">Comida</div>
+    <div class="opc" id="oAyunas"><button data-v="no">Comí algo</button><button data-v="si">En ayunas</button></div>
+    <label>Rodilla al bajar el escalón (0–10) <input type="number" id="iRodilla" min="0" max="10"></label>
+    <label>Tibias y pantorrillas (0–10) <input type="number" id="iTibias" min="0" max="10"></label>
+    <div class="meta" id="avisoDolor"></div>
+  </div>
+  <div class="card">
+    <h2>3 · Ajustes</h2>
+    <label><span>Techo de pulso en <span id="tModTecho">correr</span> (ppm)</span> <input type="number" id="iTecho" min="100" max="185"></label>
+    <label>Calentamiento que no cuenta (min) <input type="number" id="iCal" min="0" max="20"></label>
+    <label>Pulso de referencia para comparar (ppm) <input type="number" id="iRef" min="110" max="170"></label>
+    <label class="chk" id="lKm"><input type="checkbox" id="iKm"> Aviso de voz en cada kilómetro</label>
+    <label class="chk"><input type="checkbox" id="iA1"> α1 en vivo (H10, experimental)</label>
+    <div class="meta" id="txtGps">Lleva el teléfono con la pantalla encendida: con la pantalla apagada no hay GPS. Usa «Pantalla negra» para ahorrar batería. No se guardan coordenadas, solo distancia y ritmo.</div>
+  </div>
+  <button class="pri grande" id="bEmpezar">Empezar</button>
+  <div class="card">
+    <h2>Historial</h2>
+    <svg id="grafHist" viewBox="0 0 340 160"></svg>
+    <div class="meta" id="txtHist"></div>
+    <div style="overflow-x:auto"><table id="tablaHist"></table></div>
+    <div class="row"><button id="bExportar">Exportar historial</button></div>
+  </div>
+</section>
+
+<section id="pVivo" hidden>
+  <div id="fase">Calentamiento</div>
+  <div class="grid">
+    <div class="big"><small>Pulso · techo <span id="vTechoTxt">—</span></small><b id="vHr">—</b></div>
+    <div class="big"><small>Ritmo 30 s</small><b id="vRitmo">—</b></div>
+  </div>
+  <div class="datos">
+    <div>Distancia<b id="vDist">0,00</b></div>
+    <div>Tiempo<b id="vTiempo">0:00</b></div>
+    <div>Ritmo medio<b id="vMedio">—</b></div>
+  </div>
+  <div class="datos">
+    <div>Sobre el techo<b id="vSobre">0:00</b></div>
+    <div>Ritmo a <span id="vRefTxt">140</span><b id="vRef">—</b></div>
+    <div id="cajaA1">α1<b id="vA1">—</b></div>
+  </div>
+  <div class="row"><button id="bPausa">Pausa</button><button id="bTenue">Pantalla negra</button><button class="peligro" id="bTerminar">Terminar</button></div>
+  <div class="panel" id="panTerminar" hidden>¿Terminar el trote?<div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">No</button></div></div>
+  <div class="card"><h2>Pulso y ritmo</h2><svg id="graf" viewBox="0 0 340 170"></svg>
+    <div class="meta">Gris: pulso (línea roja: techo). Azul: ritmo (más arriba = más rápido). Franja oscura: calentamiento que no cuenta.</div></div>
+</section>
+
+<section id="pFin" hidden>
+  <h1>Resultado del trote</h1>
+  <div class="card"><pre id="resumen"></pre></div>
+  <div class="card"><h2>Pulso y ritmo</h2><svg id="grafFin" viewBox="0 0 340 170"></svg></div>
+  <div class="row"><button class="pri" id="bGuardar">Guardar archivo</button><button id="bCopiar">Copiar resumen</button><button id="bNueva">Nuevo trote</button></div>
+  <div class="meta" id="tGuardar"></div>
+  <div class="panel" id="panNueva" hidden>Esto quita este trote de la pantalla (ya quedó en el historial; guarda el archivo si lo quieres completo).<div class="row"><button class="peligro" id="bNuevaSi">Sí, nuevo</button><button id="bNuevaNo">No</button></div></div>
+</section>
+</main>
+<div id="tenue">Pantalla negra · la sesión sigue<br>toca dos veces para volver</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
+const KEY = 'pev_trote_sesion_v1', KEYCFG = 'pev_trote_cfg_v1', KEYHIST = 'pev_trote_hist_v1';
+const CFG_DEF = {mod:'correr', techo:145, techoMod:{}, cal:10, ref:140, km:true, a1:false};
+/* modalidades: con GPS (distancia y ritmo) o sin GPS (solo pulso y tiempo); la bici va 7 ppm más baja por defecto */
+const MODS = {correr:{n:'Correr', t:'Trote zona 2', gps:true, off:0}, bici:{n:'Bici de calle', t:'Bici de calle', gps:true, off:-7},
+  estatica:{n:'Bici estática', t:'Bici estática', gps:false, off:-7}, eliptica:{n:'Elíptica', t:'Elíptica', gps:false, off:-3}, boxeo:{n:'Boxeo / cuerda', t:'Boxeo y cuerda', gps:false, off:0}};
+const SOBRE_SEG = 15, SOBRE_REP = 60;   // s sobre el techo antes de avisar; s entre avisos
+const pad = n => String(n).padStart(2,'0');
+function mmss(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
+function hora(t){ const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fecha(t){ const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+const f1 = x => (Math.round(x*10)/10).toFixed(1).replace('.', ',');
+const f2 = x => (Math.round(x*100)/100).toFixed(2).replace('.', ',');
+const km = m => (m / 1000).toFixed(2).replace('.', ',');
+function leerJSON(k, d){ try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch(e) { return d; } }
+let toastT = null;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 4000); }
+function chip(sel, txt, cls){ const el = $(sel); el.textContent = txt; el.className = 'chip ' + (cls || ''); }
+function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0,0); }
+
+/* ===== ajustes y datos de antes ===== */
+const cfg = Object.assign({}, CFG_DEF, leerJSON(KEYCFG, {}));
+cfg.techoMod = Object.assign({}, cfg.techoMod || {});
+function guardarCfg(){ try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} }
+/* zonas compartidas: la última rampa fija el techo de todas las páginas */
+(function(){ const Z = PEV.zonas(); if (Z.fecha && Z.fecha !== cfg.zfecha){ cfg.techo = Z.techo; cfg.techoMod = {}; cfg.zfecha = Z.fecha; guardarCfg(); } })();
+(function(){ const m = (location.search.match(/[?&]mod=(\w+)/) || [])[1]; if (m && MODS[m]) { cfg.mod = m; guardarCfg(); } })();
+if (!MODS[cfg.mod]) cfg.mod = 'correr';
+const techoDe = m => cfg.techoMod[m] != null ? cfg.techoMod[m] : cfg.techo + (MODS[m].off === -7 ? -(PEV.zonas().offBici != null ? PEV.zonas().offBici : 7) : MODS[m].off);
+const conGps = s => !s.cfg.mod || MODS[s.cfg.mod].gps;
+const antes = {temp:null, sueno:null, ayunas:null, rodilla:null, tibias:null};
+function pintarIni(){
+  const M = MODS[cfg.mod]; document.querySelectorAll('#oMod button').forEach(b => b.classList.toggle('sel', b.dataset.v === cfg.mod));
+  $('#tTitulo').textContent = M.t; $('#tModTecho').textContent = M.n.toLowerCase(); $('#lKm').hidden = !M.gps; $('#txtGps').hidden = !M.gps;
+  $('#txtMod').textContent = M.gps ? 'Con GPS: distancia, ritmo y eficiencia (metros por latido).' + (cfg.mod === 'bici' ? ' En bici el pulso sale más bajo a igual esfuerzo: por eso el techo va 7 ppm por debajo.' : '')
+    : 'Sin GPS: solo pulso, tiempo y minutos sobre el techo.' + (cfg.mod === 'boxeo' ? ' Con brazos el pulso sube más que el esfuerzo de piernas: úsalo para minutos de zona, no para comparar ritmo.' : '');
+  $('#bEmpezar').textContent = 'Empezar · ' + M.n;
+  $('#iTecho').value = techoDe(cfg.mod); $('#iCal').value = cfg.cal; $('#iRef').value = cfg.ref; $('#iKm').checked = !!cfg.km; $('#iA1').checked = !!cfg.a1;
+  $('#iTemp').value = antes.temp == null ? '' : antes.temp; $('#iRodilla').value = antes.rodilla == null ? '' : antes.rodilla; $('#iTibias').value = antes.tibias == null ? '' : antes.tibias;
+  document.querySelectorAll('#oSueno button').forEach(b => b.classList.toggle('sel', b.dataset.v === antes.sueno));
+  document.querySelectorAll('#oAyunas button').forEach(b => b.classList.toggle('sel', b.dataset.v === antes.ayunas));
+  const d = Math.max(antes.rodilla || 0, antes.tibias || 0);
+  $('#avisoDolor').textContent = d >= 4 ? 'Con 4/10 o más hoy no conviene trotar: cambia a bici o caminata.' : d === 3 ? '3/10: trota suave y corto; si sube durante el trote, para.' : '';
+  $('#avisoDolor').style.color = d >= 4 ? 'var(--mal)' : 'var(--esp)';
+}
+document.querySelectorAll('#oMod button').forEach(b => b.onclick = () => { cfg.mod = b.dataset.v; guardarCfg(); pintarIni(); pintarHist(); });
+$('#iTecho').addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= 100 && v <= 185) { if (cfg.mod === 'correr') cfg.techo = v; else cfg.techoMod[cfg.mod] = v; } guardarCfg(); pintarIni(); });
+[['#iCal','cal',0,20],['#iRef','ref',110,170]].forEach(([id,k,lo,hi]) =>
+  $(id).addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= lo && v <= hi) cfg[k] = v; guardarCfg(); pintarIni(); }));
+$('#iKm').addEventListener('change', e => { cfg.km = e.target.checked; guardarCfg(); });
+$('#iA1').addEventListener('change', e => { cfg.a1 = e.target.checked; guardarCfg(); });
+[['#iTemp','temp',5,45],['#iRodilla','rodilla',0,10],['#iTibias','tibias',0,10]].forEach(([id,k,lo,hi]) =>
+  $(id).addEventListener('change', e => { const t = e.target.value.trim(), v = Math.round(+t); antes[k] = t !== '' && isFinite(v) && v >= lo && v <= hi ? v : null; pintarIni(); }));
+document.querySelectorAll('#oSueno button').forEach(b => b.onclick = () => { antes.sueno = antes.sueno === b.dataset.v ? null : b.dataset.v; pintarIni(); });
+document.querySelectorAll('#oAyunas button').forEach(b => b.onclick = () => { antes.ayunas = antes.ayunas === b.dataset.v ? null : b.dataset.v; pintarIni(); });
+
+/* ===== voz ===== */
+let voz = null;
+function elegirVoz(){ if (!window.speechSynthesis) return; const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  voz = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang) && v.localService) || vs.find(v => v.localService) || vs[0] || null; }
+if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function decir(texto){
+  if (S) S.avisos.push([ahora(), texto]);
+  toast(texto);
+  if (!PEV.glob().voz) return;
+  if (!window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; speechSynthesis.speak(u); } catch(e) {}
+}
+$('#bProbarVoz').onclick = () => { elegirVoz(); const s = S; S = null; decir('Prueba de voz. Techo ' + techoDe(cfg.mod) + '.'); S = s; };
+
+/* ===== banda ===== */
+let dev = null, hrUlt = null, hrT = 0, batBanda = null;
+function onHRData(hr, rrs, t){
+  hrUlt = hr; hrT = t;
+  if (S && !S.fin && !S.pausa){ S.hr.push([t, hr]); rrs.forEach(r => S.rr.push([t, r])); S.diag.latidos += rrs.length; }
+  pintarFC();
+}
+function onHR(ev){ const dv = ev.target.value, fl = dv.getUint8(0); let i = 1;
+  const hr = (fl & 1) ? dv.getUint16(i, true) : dv.getUint8(i); i += (fl & 1) ? 2 : 1;
+  if (fl & 0x08) i += 2;
+  const rrs = []; if (fl & 0x10) while (i + 1 < dv.byteLength) { rrs.push(Math.round(dv.getUint16(i, true) / 1024 * 1000)); i += 2; }
+  onHRData(hr, rrs, ahora()); }
+async function enlazar(){ const srv = await dev.gatt.connect(); const svc = await srv.getPrimaryService('heart_rate');
+  const ch = await svc.getCharacteristic('heart_rate_measurement'); ch.addEventListener('characteristicvaluechanged', onHR); await ch.startNotifications();
+  try { const b = await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level'); batBanda = (await b.readValue()).getUint8(0); } catch(e) {}
+  chip('#cBanda', (dev.name || 'Banda').replace(/^Polar /, '') + (batBanda != null ? ' ' + batBanda + ' %' : ''), 'ok'); }
+async function conectarBanda(){
+  if (!navigator.bluetooth) { toast('Este navegador no tiene Bluetooth.'); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    dev.addEventListener('gattserverdisconnected', async () => {
+      chip('#cBanda', 'Banda desconectada', 'mal'); if (S && !S.fin) { S.diag.desconexiones++; decir('Banda desconectada.'); }
+      for (let n = 1; n <= 5; n++) { try { await new Promise(r => setTimeout(r, 2000)); await enlazar(); if (S && !S.fin) decir('Banda conectada otra vez.'); return; } catch(e) {} }
+    });
+    await enlazar();
+  } catch(e) { if (e.name !== 'NotFoundError') toast('Banda: ' + e.message); }
+}
+$('#bBanda').onclick = conectarBanda;
+function hrMedia(seg){ if (!S) return hrUlt; const t = ahora(), v = []; for (let i = S.hr.length - 1; i >= 0 && t - S.hr[i][0] <= seg*1000; i--) v.push(S.hr[i][1]);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+function pintarFC(){ const vivo = hrUlt && ahora() - hrT < 5000;
+  $('#fcIni').textContent = vivo ? hrUlt + ' ppm' : '— ppm';
+  const el = $('#vHr'); el.textContent = vivo ? hrUlt : '—';
+  const tc = S ? S.cfg.techo : cfg.techo; el.style.color = !vivo ? '' : hrUlt > tc ? 'var(--mal)' : hrUlt >= tc - 3 ? 'var(--esp)' : 'var(--ok)'; }
+
+/* ===== GPS ===== */
+let geoId = null, seg = null;
+function iniciarGps(previa){
+  if (!navigator.geolocation){ chip('#cGps', 'GPS: no hay', 'mal'); return; }
+  seg = GPS.Seguidor(previa); S.gps = seg.serie; chip('#cGps', 'GPS buscando…', 'esp');
+  geoId = navigator.geolocation.watchPosition(p => {
+    if (!S || S.fin) return;
+    if (S.pausa) { chip('#cGps', 'GPS en pausa', 'esp'); return; }
+    seg.push(ahora(), p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+    chip('#cGps', 'GPS ±' + Math.round(p.coords.accuracy) + ' m', p.coords.accuracy <= 25 ? 'ok' : 'esp');
+    S.diag.gps = Object.assign({}, seg.st); },
+    e => chip('#cGps', 'GPS: ' + (e.code === 1 ? 'sin permiso' : 'sin señal'), 'mal'),
+    {enableHighAccuracy:true, maximumAge:0, timeout:20000});
+}
+function pararGps(){ try { if (geoId != null) navigator.geolocation.clearWatch(geoId); } catch(e) {} geoId = null; chip('#cGps', 'GPS apagado', ''); }
+
+/* ===== pantalla y batería ===== */
+let wl = null;
+async function pedirWake(){ if (!navigator.wakeLock) { chip('#cPant', 'Pantalla: sin API', 'mal'); return; }
+  try { wl = await navigator.wakeLock.request('screen'); chip('#cPant', 'Pantalla fija', 'ok'); wl.addEventListener('release', () => chip('#cPant', 'Pantalla libre', 'esp')); }
+  catch(e) { chip('#cPant', 'Pantalla: ' + e.name, 'mal'); } }
+let ocultaDesde = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ocultaDesde = ahora(); guardarLocal(); return; }
+  if (S && !S.fin) { if (ocultaDesde) { const d = Math.round((ahora() - ocultaDesde)/1000); S.diag.oculto.push([ocultaDesde, d]); if (d >= 10) toast('La pantalla estuvo apagada ' + mmss(d) + ': en ese tiempo no hubo GPS (la distancia se cuenta en línea recta).'); } pedirWake(); }
+  ocultaDesde = null; });
+if (navigator.getBattery) navigator.getBattery().then(b => { const p = () => { chip('#cBat', 'Batería ' + Math.round(b.level*100) + ' %', b.level < 0.2 ? 'mal' : ''); if (S && !S.fin) S.diag.bat.push([ahora(), Math.round(b.level*100)]); }; b.addEventListener('levelchange', p); p(); }).catch(() => {});
+let tToque = 0;
+$('#bTenue').onclick = () => { $('#tenue').style.display = 'flex'; };
+$('#tenue').addEventListener('click', () => { const t = Date.now(); if (t - tToque < 450) $('#tenue').style.display = 'none'; tToque = t; });
+
+/* ===== sesión ===== */
+let S = null;
+function nueva(){ const t = ahora();
+  return {app:'pico-trote', v:'2', inicio:t, fin:null, cfg:Object.assign({}, cfg, {techo: techoDe(cfg.mod), techoMod: undefined}), antes:Object.assign({}, antes), banda: dev ? (dev.name || '?') : null,
+    hr:[], rr:[], gps:[], a1:[], pausas:[], pausa:null, avisos:[], km:[], resultado:null,
+    diag:{latidos:0, desconexiones:0, oculto:[], bat:[], gps:null}}; }
+function guardarLocal(){ if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+/* tiempo activo (sin pausas) entre el inicio y t */
+function activo(s, t){ let p = 0; s.pausas.forEach(x => { const a = x[0], b = x[1] == null ? t : x[1]; if (b > a) p += Math.min(b, t) - Math.min(a, t); });
+  if (s.pausa != null && t > s.pausa) p += t - s.pausa; return Math.max(0, t - s.inicio - p); }
+function enPausa(s, t){ return s.pausas.some(x => t >= x[0] && t < x[1]); }
+
+let ultGuardado = 0, ultA1 = 0, sobreDesde = null, ultSobre = 0, sobreSeg = 0, ultTick = 0;
+function tick(){
+  pintarFC();
+  if (!S || S.fin) return;
+  const t = ahora(), dt = ultTick ? Math.min(5, (t - ultTick) / 1000) : 1; ultTick = t;
+  if (S.pausa) { pintarVivo(t); return; }
+  const m = hrMedia(10), act = activo(S, t) / 1000, contando = act >= S.cfg.cal * 60;
+  // techo
+  if (m != null && hrUlt && ahora() - hrT < 5000 && hrUlt > S.cfg.techo){ sobreSeg += dt; S.sobre = Math.round(sobreSeg); if (sobreDesde == null) sobreDesde = t; }
+  else sobreDesde = null;
+  if (sobreDesde != null && t - sobreDesde >= SOBRE_SEG * 1000 && t - ultSobre >= SOBRE_REP * 1000){ ultSobre = t; decir('Baja el ritmo. Pulso ' + Math.round(m) + '.'); }
+  // kilómetros
+  const d = S.gps && S.gps.length ? S.gps[S.gps.length-1][1] : 0, n = conGps(S) ? Math.floor(d / 1000) : 0;
+  if (n > S.km.length){ const t0 = S.km.length ? S.km[S.km.length-1][0] : S.inicio, r = activo(S, t) - activo(S, t0);
+    S.km.push([t, Math.round(r / 1000)]);
+    if (S.cfg.km && S.cfg.mod !== 'bici') decir('Kilómetro ' + n + '. Ritmo ' + GPS.voz(r / 1000) + '. Pulso ' + Math.round(m || 0) + '.'); }
+  if (contando && !S.contandoAvisado){ S.contandoAvisado = true; if (S.cfg.cal > 0) decir('Termina el calentamiento. Desde ahora cuenta para la comparación.'); }
+  // α1
+  if (S.cfg.a1 && t - ultA1 >= 15000){ ultA1 = t; const A = H10.alfa1(H10.ventana(S.rr, t, 120)); if (A.a1 != null) S.a1.push([t, A.a1, A.artPct, A.hr, A.vale ? 1 : 0]); }
+  if (t - ultGuardado > 15000){ ultGuardado = t; guardarLocal(); }
+  pintarVivo(t);
+}
+setInterval(tick, 1000);
+function pintarVivo(t){
+  if (!S) return;
+  const act = activo(S, t) / 1000, d = S.gps.length ? S.gps[S.gps.length-1][1] : 0;
+  const G = conGps(S);
+  $('#vTiempo').textContent = mmss(act); $('#vDist').textContent = G ? km(d) : '—';
+  $('#vMedio').textContent = G && d >= 50 ? (S.cfg.mod === 'bici' ? f1(d / 1000 / (act / 3600)) + ' km/h' : GPS.fmt(act / (d / 1000))) : '—';
+  $('#vRitmo').textContent = !G || S.pausa ? '—' : S.cfg.mod === 'bici' ? (() => { const r = GPS.ritmo(S.gps, t - 30000, t); return r ? f1(3600 / r) : '—'; })() : GPS.fmt(GPS.ritmo(S.gps, t - 30000, t));
+  $('#vRitmo').previousElementSibling.textContent = !G ? 'Pulso medio 1 min' : S.cfg.mod === 'bici' ? 'km/h 30 s' : 'Ritmo 30 s';
+  if (!G) { const h = hrMedia(60); $('#vRitmo').textContent = h ? Math.round(h) : '—'; }
+  $('#vSobre').textContent = mmss(S.sobre || 0);
+  if (!pintarVivo.M || t - pintarVivo.tM >= 15000) { pintarVivo.M = metricas(S, t); pintarVivo.tM = t; }
+  const M = pintarVivo.M; $('#vRef').textContent = M.ok ? GPS.fmt(M.ritmoRef) : '—';
+  $('#vTechoTxt').textContent = S.cfg.techo; $('#vRefTxt').textContent = S.cfg.ref;
+  $('#cajaA1').hidden = !S.cfg.a1; const u = S.a1[S.a1.length-1]; $('#vA1').textContent = u ? f2(u[1]) : '—';
+  $('#fase').textContent = S.pausa ? 'En pausa' : act < S.cfg.cal * 60 ? 'Calentamiento · cuenta desde ' + mmss(S.cfg.cal * 60) : MODS[S.cfg.mod || 'correr'].t + ' · techo ' + S.cfg.techo;
+  $('#bPausa').textContent = S.pausa ? 'Seguir' : 'Pausa';
+  if (Math.round(act) % 5 === 0) grafico('#graf', t);
+}
+
+/* ===== métricas =====
+   Bloques de 60 s de tiempo activo, después del calentamiento: metros (GPS) y latidos (pulso × tiempo).
+   Eficiencia = metros por latido. Ritmo a la referencia = 1000 / (eficiencia × referencia/60) s/km.
+   Desacople = cuánto cae la eficiencia de la primera a la segunda mitad (%). */
+function bloques(s, tFin){
+  const B = [], ini = s.inicio, t1 = tFin || s.fin || ahora();
+  // tiempo real del instante en que el tiempo activo vale x ms
+  const real = x => { let lo = ini, hi = t1; for (let k = 0; k < 40; k++){ const m = (lo + hi) / 2; if (activo(s, m) < x) lo = m; else hi = m; } return hi; };
+  const total = activo(s, t1), c = s.cfg.cal * 60000;
+  for (let a = c; a + 60000 <= total; a += 60000){
+    const ta = real(a), tb = real(a + 60000);
+    if (s.pausas.some(p => p[0] < tb && (p[1] == null || p[1] > ta))) continue;
+    const hs = s.hr.filter(h => h[0] >= ta && h[0] < tb).map(h => h[1]); if (hs.length < 20) continue;
+    const dm = GPS.distEn(s.gps, tb) - GPS.distEn(s.gps, ta), cub = s.gps.filter(g => g[0] >= ta && g[0] < tb).length;
+    if (cub < 5) continue;
+    const hr = hs.reduce((x, y) => x + y, 0) / hs.length;
+    B.push({ta, tb, m: dm, hr, lat: hr * (tb - ta) / 60000});
+  }
+  return B;
+}
+function metricas(s, tFin){
+  if (!conGps(s)) return {n: 0, ok: false, motivo: 'sin GPS en esta modalidad'};
+  const B = bloques(s, tFin), M = {n: B.length, ok: false};
+  if (B.length < 10) { M.motivo = 'hacen falta al menos 10 min después del calentamiento con GPS y pulso'; return M; }
+  const sm = B.reduce((x, b) => x + b.m, 0), sl = B.reduce((x, b) => x + b.lat, 0);
+  if (sm < 1000) { M.motivo = 'menos de 1 km después del calentamiento'; return M; }
+  M.ok = true; M.mpl = sm / sl; M.fc = sl / B.length; M.ritmoRef = 1000 / (M.mpl * s.cfg.ref / 60); M.metros = sm;
+  const h = Math.floor(B.length / 2), ef = X => X.reduce((x, b) => x + b.m, 0) / X.reduce((x, b) => x + b.lat, 0);
+  M.ef1 = ef(B.slice(0, h)); M.ef2 = ef(B.slice(B.length - h)); M.desacople = 100 * (M.ef1 - M.ef2) / M.ef1;
+  return M;
+}
+
+/* ===== gráfico ===== */
+function grafico(sel, tFin){
+  const g = $(sel); if (!S) return; const W = 340, L = 26, B = 150, T = 8;
+  const t0 = S.inicio, t1 = Math.max(tFin || S.fin || ahora(), t0 + 60000), x = t => L + (W - L - 6) * (t - t0) / (t1 - t0);
+  const hrs = S.hr.filter((h, i) => i % 3 === 0), hlo = 90, hhi = Math.max(180, ...hrs.map(h => h[1])), yH = h => B - (B - T) * (h - hlo) / (hhi - hlo);
+  const rit = []; for (let t = t0 + 30000; t <= t1; t += 15000){ const r = GPS.ritmo(S.gps, t - 30000, t); if (r && r < 1200) rit.push([t, r]); }
+  const rlo = 240, rhi = 900, yR = r => T + (B - T) * (Math.min(rhi, Math.max(rlo, r)) - rlo) / (rhi - rlo);
+  const cal = S.cfg.cal * 60000, xc = x(Math.min(t1, t0 + cal));
+  g.innerHTML = '<rect x="' + L + '" y="' + T + '" width="' + Math.max(0, xc - L).toFixed(1) + '" height="' + (B - T) + '" fill="#1d212a" opacity=".7"/>' +
+    '<line x1="' + L + '" x2="' + (W-6) + '" y1="' + yH(S.cfg.techo).toFixed(1) + '" y2="' + yH(S.cfg.techo).toFixed(1) + '" stroke="#ff6b6b" stroke-dasharray="4 4" opacity=".7"/>' +
+    '<polyline fill="none" stroke="#9a9caa" stroke-width="1.2" points="' + hrs.map(h => x(h[0]).toFixed(1) + ',' + yH(h[1]).toFixed(1)).join(' ') + '"/>' +
+    '<polyline fill="none" stroke="#5aa9ff" stroke-width="1.6" points="' + rit.map(r => x(r[0]).toFixed(1) + ',' + yR(r[1]).toFixed(1)).join(' ') + '"/>' +
+    '<text x="2" y="' + (yH(S.cfg.techo) + 4).toFixed(1) + '" fill="#ff6b6b" font-size="10">' + S.cfg.techo + '</text>' +
+    '<text x="' + L + '" y="166" fill="#9a9caa" font-size="10">0:00</text><text x="' + (W-40) + '" y="166" fill="#9a9caa" font-size="10">' + mmss(activo(S, t1)/1000) + '</text>';
+}
+
+/* ===== resultado e historial ===== */
+const SUENO = {bien:'bien', regular:'regular', mal:'mal'};
+function entradaHist(s, M){
+  const t1 = s.fin, d = s.gps.length ? s.gps[s.gps.length-1][1] : 0, act = activo(s, t1) / 1000, hs = s.hr.map(h => h[1]);
+  return {mod: s.cfg.mod || 'correr', fecha: fecha(s.inicio), hora: hora(s.inicio), min: Math.round(act / 60), km: conGps(s) ? Math.round(d) / 1000 : 0,
+    fc: hs.length ? Math.round(hs.reduce((a, b) => a + b, 0) / hs.length) : null, ritmo: d >= 50 ? Math.round(act / (d / 1000)) : null,
+    techo: s.cfg.techo, ref: s.cfg.ref, mpl: M.ok ? Math.round(M.mpl * 1000) / 1000 : null, ritmoRef: M.ok ? Math.round(M.ritmoRef) : null,
+    desacople: M.ok ? Math.round(M.desacople * 10) / 10 : null, sobre: s.sobre || 0,
+    temp: s.antes.temp, sueno: s.antes.sueno, ayunas: s.antes.ayunas, rodilla: s.antes.rodilla, tibias: s.antes.tibias, id: s.inicio};
+}
+function resumenTexto(){
+  const s = S, t1 = s.fin || ahora(), M = metricas(s, t1), d = s.gps.length ? s.gps[s.gps.length-1][1] : 0, act = activo(s, t1) / 1000, L = [];
+  const hs = s.hr.map(h => h[1]), fc = hs.length ? Math.round(hs.reduce((a, b) => a + b, 0) / hs.length) : null;
+  const G = conGps(s), Mo = MODS[s.cfg.mod || 'correr'];
+  L.push(Mo.t + ' · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + '–' + hora(t1) + (s.banda ? ' · ' + s.banda : ''));
+  L.push((G ? km(d) + ' km · ' : '') + mmss(act) + (G ? ' en movimiento' : ' activos') + (s.pausas.length ? ' (' + s.pausas.length + ' pausa' + (s.pausas.length > 1 ? 's' : '') + ')' : '') +
+    (G ? (s.cfg.mod === 'bici' ? ' · ' + (act > 0 && d >= 50 ? f1(d / 1000 / (act / 3600)) : '—') + ' km/h' : ' · ritmo medio ' + (d >= 50 ? GPS.fmt(act / (d / 1000)) : '—')) : '') + ' · FC media ' + (fc || '—'));
+  L.push('Techo ' + s.cfg.techo + ': ' + mmss(s.sobre || 0) + ' por encima' + (act > 0 ? ' (' + Math.round(100 * (s.sobre || 0) / act) + ' % del tiempo)' : ''));
+  if (M.ok){
+    L.push('Después de ' + s.cfg.cal + ' min de calentamiento (' + M.n + ' min, ' + km(M.metros) + ' km):');
+    L.push(' Eficiencia: ' + f2(M.mpl) + ' m por latido · FC media ' + Math.round(M.fc));
+    L.push(' Ritmo equivalente a ' + s.cfg.ref + ' ppm: ' + GPS.fmt(M.ritmoRef) + ' min/km (estimado)');
+    L.push(' Desacople (eficiencia 1.ª mitad contra 2.ª): ' + (M.desacople >= 0 ? '' : '−') + f1(Math.abs(M.desacople)) + ' %' +
+      (M.desacople <= 5 ? ' · bueno (≤5 %)' : M.desacople <= 10 ? ' · moderado' : ' · alto: calor, poca agua o falta de base'));
+  } else if (G) L.push('Sin comparación: ' + M.motivo + '.');
+  const a = s.antes, v = [];
+  if (a.temp != null) v.push(a.temp + ' °C'); if (a.sueno) v.push('durmió ' + SUENO[a.sueno]); if (a.ayunas) v.push(a.ayunas === 'si' ? 'en ayunas' : 'comió algo');
+  if (a.rodilla != null) v.push('rodilla ' + a.rodilla + '/10'); if (a.tibias != null) v.push('tibias ' + a.tibias + '/10');
+  if (v.length) L.push('Antes: ' + v.join(' · '));
+  if (s.km.length) L.push('Por km: ' + s.km.map((k, i) => (i + 1) + ': ' + GPS.fmt(k[1])).join(' · '));
+  if (s.cfg.a1){ const va = s.a1.filter(p => p[4]).map(p => p[1]); L.push('α1: ' + (va.length ? 'mediana ' + f2(H10.mediana(va)) + ' (' + va.length + ' ventanas válidas)' : 'sin ventanas válidas')); }
+  L.push('Banda: ' + s.diag.latidos + ' latidos · desconexiones ' + s.diag.desconexiones + (G ? ' · GPS: ' + (s.diag.gps ? s.diag.gps.aceptados + ' puntos, ' + s.diag.gps.malaPrecision + ' descartados' : 'sin datos') : ' · sin GPS') +
+    (s.diag.oculto.length ? ' · pantalla apagada ' + mmss(s.diag.oculto.reduce((x, o) => x + o[1], 0)) : '') + ' · sin coordenadas guardadas');
+  const H = leerJSON(KEYHIST, []).filter(h => h.ritmoRef && h.id !== s.inicio && h.ref === s.cfg.ref && (h.mod || 'correr') === (s.cfg.mod || 'correr'));
+  if (M.ok && H.length){ const p = H[H.length-1], dif = Math.round(M.ritmoRef - p.ritmoRef);
+    L.push('Contra el trote anterior con referencia ' + s.cfg.ref + ' (' + p.fecha + ', ' + GPS.fmt(p.ritmoRef) + '): ' + (dif === 0 ? 'igual' : (dif < 0 ? Math.abs(dif) + ' s/km más rápido' : dif + ' s/km más lento'))); }
+  return L.join('\n');
+}
+function terminar(){ if (!S || S.fin) return; const t = ahora();
+  if (S.pausa) { S.pausas.push([S.pausa, t]); S.pausa = null; }
+  S.fin = t; pararGps(); const M = metricas(S, t); S.resultado = M;
+  const H = leerJSON(KEYHIST, []); if (!H.some(h => h.id === S.inicio)) { H.push(entradaHist(S, M)); try { localStorage.setItem(KEYHIST, JSON.stringify(H)); } catch(e) {} }
+  registrar(S, M);
+  guardarLocal(); try { wl && wl.release(); } catch(e) {} $('#tenue').style.display = 'none'; mostrarFin(); }
+/* registro común: lo leen Mi progreso y, en febrero, FORJA */
+function registrar(s, M){ try {
+  const t1 = s.fin, d = conGps(s) && s.gps.length ? s.gps[s.gps.length-1][1] : 0, act = activo(s, t1) / 1000, hs = s.hr.map(h => h[1]);
+  let lat = 0; for (let i = 1; i < s.hr.length; i++) { const dt = (s.hr[i][0] - s.hr[i-1][0]) / 1000; if (dt > 0 && dt < 10 && !enPausa(s, s.hr[i][0])) lat += s.hr[i-1][1] * dt / 60; }
+  const mod = s.cfg.mod || 'correr', llano = mod === 'correr' && M && M.ok ? [{p: Math.round(M.n * 60 / (M.metros / 1000)), fc: Math.round(M.fc)}] : [];
+  PEV.agregar({id: 'cardio-' + s.inicio, app: 'pev', tipo: 'cardio', modalidad: mod, nombre: MODS[mod].t, ini: s.inicio, fin: t1, min: Math.round(act / 60),
+    km: d ? Math.round(d) / 1000 : null, fc: hs.length ? Math.round(hs.reduce((a, b) => a + b, 0) / hs.length) : null, fcMax: hs.length ? Math.max(...hs) : null,
+    latidos: Math.round(lat), techo: s.cfg.techo, sobreTecho: s.sobre || 0, temp: s.antes.temp,
+    muestras: {llano}, extra: {mpl: M && M.ok ? +M.mpl.toFixed(3) : null, ritmoRef: M && M.ok ? Math.round(M.ritmoRef) : null, ref: s.cfg.ref, desacople: M && M.ok ? +M.desacople.toFixed(1) : null}});
+} catch(e) { console.warn('registro: ' + e.message); } }
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); grafico('#grafFin'); }
+function pintarHist(){
+  const H = leerJSON(KEYHIST, []).filter(h => (h.mod || 'correr') === cfg.mod), V = H.filter(h => h.ritmoRef);
+  $('#txtHist').textContent = H.length ? H.length + ' sesión' + (H.length > 1 ? 'es' : '') + ' de ' + MODS[cfg.mod].n.toLowerCase() + '.' + (V.length ? ' Gráfico: ritmo equivalente a la referencia (más arriba = más rápido).' : '') : 'Todavía no hay sesiones de ' + MODS[cfg.mod].n.toLowerCase() + '.';
+  const g = $('#grafHist'), W = 340, Hh = 160, L = 30, B = 140, T = 10;
+  if (V.length){
+    const lo = Math.min(...V.map(h => h.ritmoRef)) - 15, hi = Math.max(...V.map(h => h.ritmoRef)) + 15;
+    const x = i => V.length === 1 ? (L + W) / 2 : L + (W - L - 10) * i / (V.length - 1), y = r => T + (B - T) * (r - lo) / (hi - lo);
+    g.innerHTML = '<polyline fill="none" stroke="#5aa9ff" stroke-width="2" points="' + V.map((h, i) => x(i).toFixed(1) + ',' + y(h.ritmoRef).toFixed(1)).join(' ') + '"/>' +
+      V.map((h, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(h.ritmoRef).toFixed(1) + '" r="3.5" fill="#5aa9ff"/>').join('') +
+      '<text x="2" y="' + (T + 8) + '" fill="#9a9caa" font-size="10">' + GPS.fmt(lo + 15) + '</text><text x="2" y="' + B + '" fill="#9a9caa" font-size="10">' + GPS.fmt(hi - 15) + '</text>' +
+      '<text x="' + L + '" y="' + (Hh - 4) + '" fill="#9a9caa" font-size="10">' + V[0].fecha.slice(5) + '</text><text x="' + (W - 40) + '" y="' + (Hh - 4) + '" fill="#9a9caa" font-size="10">' + V[V.length-1].fecha.slice(5) + '</text>';
+  } else g.innerHTML = '<text x="20" y="80" fill="#9a9caa" font-size="12">Sin datos todavía</text>';
+  $('#tablaHist').innerHTML = H.length ? '<tr><th>Fecha</th><th>km</th><th>Ritmo</th><th>FC</th><th>A ref.</th><th>Desac.</th><th>°C</th><th>Sueño</th></tr>' +
+    H.slice(-12).reverse().map(h => '<tr><td>' + h.fecha.slice(5) + ' ' + h.hora + '</td><td>' + String(h.km.toFixed(2)).replace('.', ',') + '</td><td>' + GPS.fmt(h.ritmo) + '</td><td>' + (h.fc || '—') +
+      '</td><td>' + (h.ritmoRef ? GPS.fmt(h.ritmoRef) + ' @' + h.ref : '—') + '</td><td>' + (h.desacople != null ? f1(h.desacople) + ' %' : '—') + '</td><td>' + (h.temp != null ? h.temp : '—') +
+      '</td><td>' + (h.sueno || '—') + '</td></tr>').join('') : '';
+}
+
+/* ===== botones ===== */
+$('#bEmpezar').onclick = () => {
+  if (!dev) toast('Sin banda no hay pulso: conéctala primero.');
+  const dolor = Math.max(antes.rodilla || 0, antes.tibias || 0); if (dolor >= 4) toast('Con dolor de ' + dolor + '/10, mejor bici o caminata hoy.');
+  S = nueva(); ultA1 = 0; sobreDesde = null; ultSobre = 0; sobreSeg = 0; ultTick = 0; pintarVivo.M = null;
+  if (conGps(S)) iniciarGps(); else chip('#cGps', 'Sin GPS', ''); mostrar('pVivo'); pedirWake();
+  decir((S.cfg.mod === 'correr' ? 'Trote zona dos' : MODS[S.cfg.mod].t) + '. Techo ' + S.cfg.techo + '.' + (S.cfg.cal ? ' Los primeros ' + S.cfg.cal + ' minutos son calentamiento.' : ''));
+  guardarLocal(); pintarVivo(ahora()); };
+$('#bPausa').onclick = () => { if (!S || S.fin) return; const t = ahora();
+  if (S.pausa) { S.pausas.push([S.pausa, t]); S.pausa = null; if (seg && conGps(S)) seg.corte(); decir('Seguimos.'); } else { S.pausa = t; sobreDesde = null; decir('Pausa.'); }
+  guardarLocal(); pintarVivo(t); };
+$('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
+$('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
+$('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
+$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; sobreSeg = S.sobre || 0; ultTick = 0; if (conGps(S)) iniciarGps(S.gps || []); mostrar('pVivo'); pedirWake(); pintarVivo(ahora()); };
+function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-trote_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
+function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+async function guardarBlob(nombre, b){
+  if (window.showDirectoryPicker) { try {
+      const dir = await showDirectoryPicker({mode:'readwrite', id:'pico-en-vivo'});
+      const fh = await dir.getFileHandle(nombre, {create:true}); const w = await fh.createWritable(); await w.write(b); await w.close();
+      return 'Guardado en ' + dir.name + ': ' + nombre; }
+    catch(e) { if (e.name === 'AbortError') return null; } }
+  descargar(nombre, b); return 'Descargado: ' + nombre + ' (Descargas). Pásalo a MEGA › FORJA › PicoEnVivo.';
+}
+$('#bGuardar').onclick = async () => { const r = await guardarBlob(nombreArchivo(), new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type:'application/json'})); if (r) $('#tGuardar').textContent = r; };
+$('#bExportar').onclick = async () => { const H = leerJSON(KEYHIST, []); if (!H.length) { toast('No hay historial todavía.'); return; }
+  const r = await guardarBlob('pico-trote-historial_' + fecha(ahora()) + '.json', new Blob([JSON.stringify({app:'pico-trote-historial', v:'1', trotes:H})], {type:'application/json'})); if (r) toast(r); };
+$('#bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(resumenTexto()); $('#tGuardar').textContent = 'Resumen copiado: pégalo en el chat.'; }
+  catch(e) { const r = document.createRange(); r.selectNodeContents($('#resumen')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
+$('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
+$('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; arranque(); };
+
+function arranque(){
+  pintarIni(); pintarHist(); mostrar('pIni');
+  const s = leerJSON(KEY, null);
+  if (s && s.app === 'pico-trote' && !s.fin){ $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = MODS[(s.cfg && s.cfg.mod) || 'correr'].n + ' · empezó ' + fecha(s.inicio) + ' a las ' + hora(s.inicio) + '.'; }
+  else if (s && s.app === 'pico-trote' && s.fin){ S = s; mostrarFin(); }
+  else $('#cardReanudar').hidden = true;
+}
+window.__trote = {onHRData, tick, terminar, metricas, resumenTexto, techoDe, get S(){ return S; }};
+window.__sesionActiva = () => !!(S && !S.fin);
+arranque();
+</script>
+</body>
+</html>

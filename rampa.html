@@ -50,23 +50,27 @@ pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;ba
 .habla3 button{min-height:64px;font-size:16px;font-weight:700;padding:8px 4px}
 .habla3 button.sel{outline:3px solid var(--txt)}
 #hFacil{border-color:#1f6b4a;color:var(--ok)}#hCuesta{border-color:#6b5520;color:var(--esp)}#hNo{border-color:#6b2a2a;color:var(--mal)}
-#hBoca{width:100%;margin-top:6px}#hBoca.sel{border-color:var(--esp);color:var(--esp)}
+.resp3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.resp3 button{min-height:48px;font-size:14px;padding:6px 4px}.resp3 button.sel{outline:3px solid var(--txt);color:var(--esp);border-color:var(--esp)}
 a{color:var(--acc)}
 </style>
 <script src="lib-h10.js"></script>
+<script src="lib-gps.js"></script>
 <script src="pev-comun.js"></script>
+<script src="lib-pev.js"></script>
 </head>
 <body>
 <header id="chips">
   <span class="chip" id="cBanda">Banda —</span>
   <span class="chip" id="cPant">Pantalla —</span>
   <span class="chip" id="cBat">Batería —</span>
+  <span class="chip" id="cGps" hidden>GPS —</span>
 </header>
 <main>
 
 <section id="pIni">
   <h1>Rampa α1</h1>
-  <div class="sub">Pico en vivo · rampa v1.1 · busca tu primer umbral con la banda · <a href="./">volver a Pico en vivo</a></div>
+  <div class="sub">Pico en vivo · rampa v1.3 · busca tu primer umbral con la banda · <a href="./">← Inicio</a></div>
   <div class="card" id="cardReanudar" hidden>
     <h2>Hay una rampa sin terminar</h2>
     <div class="meta" id="txtReanudar"></div>
@@ -85,6 +89,12 @@ a{color:var(--acc)}
     <label>Parar al llegar a (ppm) <input type="number" id="iParar" min="130" max="195"></label>
     <label>Techo de Z2 actual (para comparar) <input type="number" id="iTecho" min="110" max="190"></label>
     <label class="chk"><input type="checkbox" id="iHabla"> Prueba del habla al final de cada escalón</label>
+    <label class="chk"><input type="checkbox" id="iGps"> Ritmo con GPS (trote afuera)</label>
+    <div id="gpsCfg" hidden>
+      <label>Ritmo del escalón 1 (min:seg por km) <input type="text" id="iRitmo0" inputmode="decimal" style="width:84px"></label>
+      <label>Más rápido en cada escalón (s/km) <input type="number" id="iPaso" min="5" max="60"></label>
+      <div class="meta">La voz te dice el ritmo de cada escalón. Si durante 30 s vas más de 10 s/km fuera del objetivo, te avisa «más rápido» o «más despacio» (callada mientras cuentas). Lleva el teléfono con la pantalla encendida: con la pantalla apagada no hay GPS. No se guardan coordenadas, solo distancia y ritmo.</div>
+    </div>
     <div class="meta">Prueba del habla: en los últimos 20 s de cada escalón la voz te pide contar del 1 al 20 en voz alta; luego marcas «Fácil», «Cuesta» o «No puedo». Esos segundos no cuentan para α1. Necesita escalones de 3 min o más.</div>
     <div class="meta">Descansado y respirando libre; fuera de la prueba del habla, no hables. En cada escalón la voz dice «sube un nivel»: sube lo justo para que el pulso suba unos 5–7 ppm. α1 se calcula cada 5 s con los últimos 2 min de latidos.</div>
   </div>
@@ -108,10 +118,16 @@ a{color:var(--acc)}
     <div>Escalón<b id="vEsc">—</b></div>
     <div>Latidos<b id="vLat">0</b></div>
   </div>
+  <div class="datos" id="filaGps" hidden>
+    <div>Ritmo 30 s<b id="vRitmo">—</b></div>
+    <div>Objetivo<b id="vObj">—</b></div>
+    <div>Distancia<b id="vDist">—</b></div>
+  </div>
   <div class="panel" id="panHabla" hidden>
     <b id="hTitulo">Prueba del habla</b><div class="meta" id="hInstr">Cuenta del 1 al 20 en voz alta.</div>
     <div class="habla3"><button id="hFacil">Fácil</button><button id="hCuesta">Cuesta</button><button id="hNo">No puedo</button></div>
-    <button id="hBoca">Tuve que abrir la boca: no</button>
+    <div class="meta" style="margin-top:8px">Respiración en este escalón, <b>fuera de contar</b>:</div>
+    <div class="resp3"><button id="rSuave">Nariz suave</button><button id="rFuerte">Nariz fuerte</button><button id="rBoca">Boca</button></div>
   </div>
   <div class="card"><h2>α1 y pulso</h2><svg id="graf" viewBox="0 0 340 170"></svg>
     <div class="meta">Verde: α1. Gris: pulso. Líneas punteadas: α1 0,75 y 0,5. Franjas azules: prueba del habla (no cuentan). Puntos: fácil, cuesta, no puedo.</div></div>
@@ -122,6 +138,10 @@ a{color:var(--acc)}
 <section id="pFin" hidden>
   <h1>Resultado de la rampa</h1>
   <div class="card"><pre id="resumen"></pre></div>
+  <div class="card panel" id="cardZonas" hidden><h2>Usar como mis zonas</h2>
+    <div class="meta" id="txtZonas"></div>
+    <label>Techo para todas las páginas (ppm) <input type="number" id="iZTecho" min="110" max="185" step="1"></label>
+    <div class="row"><button class="pri" id="bZonas">Usar este techo en todo Pico en vivo</button></div><div class="meta" id="txtZonasOk"></div></div>
   <div class="card"><h2>α1 y pulso</h2><svg id="grafFin" viewBox="0 0 340 170"></svg></div>
   <div class="card"><h2>Por escalón</h2><table id="tabla"></table></div>
   <div class="row"><button class="pri" id="bGuardar">Guardar archivo</button><button id="bCopiar">Copiar resumen</button><button id="bNueva">Nueva rampa</button></div>
@@ -136,7 +156,8 @@ a{color:var(--acc)}
 const $ = s => document.querySelector(s);
 const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
 const KEY = 'pev_rampa_sesion_v1', KEYCFG = 'pev_rampa_cfg_v1';
-const CFG_DEF = {maquina:'Escaladora', cal:10, esc:3, parar:165, techo:149, habla:true, hablaSeg:20};
+const CFG_DEF = {maquina:'Escaladora', cal:10, esc:3, parar:165, techo:149, habla:true, hablaSeg:20, gps:false, ritmo0:510, paso:20};
+const DESVIO = 10, DESVIO_SEG = 30; // s/km y segundos fuera del objetivo antes de avisar
 const HABLA_ASENT = 10000; // 10 s después de hablar para que la respiración se asiente
 const pad = n => String(n).padStart(2,'0');
 function mmss(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
@@ -151,11 +172,16 @@ function chip(sel, txt, cls){ const el = $(sel); el.textContent = txt; el.classN
 function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0,0); }
 
 const cfg = Object.assign({}, CFG_DEF, leerJSON(KEYCFG, {}));
+(function(){ const Z = PEV.zonas(); if (Z.fecha && Z.fecha !== cfg.zfecha){ cfg.techo = Z.techo; cfg.zfecha = Z.fecha; try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} } })();
 function guardarCfg(){ try { localStorage.setItem(KEYCFG, JSON.stringify(cfg)); } catch(e) {} }
-function pintarIni(){ $('#iMaquina').value = cfg.maquina; $('#iCal').value = cfg.cal; $('#iEsc').value = cfg.esc; $('#iParar').value = cfg.parar; $('#iTecho').value = cfg.techo; $('#iHabla').checked = !!cfg.habla; }
+function pintarIni(){ $('#iMaquina').value = cfg.maquina; $('#iCal').value = cfg.cal; $('#iEsc').value = cfg.esc; $('#iParar').value = cfg.parar; $('#iTecho').value = cfg.techo; $('#iHabla').checked = !!cfg.habla;
+  $('#iGps').checked = !!cfg.gps; $('#gpsCfg').hidden = !cfg.gps; $('#iRitmo0').value = GPS.fmt(cfg.ritmo0); $('#iPaso').value = cfg.paso; }
 [['#iCal','cal',3,30],['#iEsc','esc',2,6],['#iParar','parar',130,195],['#iTecho','techo',110,190]].forEach(([id,k,lo,hi]) =>
   $(id).addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= lo && v <= hi) cfg[k] = v; guardarCfg(); pintarIni(); }));
 $('#iHabla').addEventListener('change', e => { cfg.habla = e.target.checked; guardarCfg(); });
+$('#iGps').addEventListener('change', e => { cfg.gps = e.target.checked; if (cfg.gps && /escaladora/i.test(cfg.maquina)) cfg.maquina = 'Trote afuera'; guardarCfg(); pintarIni(); });
+$('#iRitmo0').addEventListener('change', e => { const v = GPS.leer(e.target.value); if (v) cfg.ritmo0 = v; else toast('Escribe el ritmo como 8:30.'); guardarCfg(); pintarIni(); });
+$('#iPaso').addEventListener('change', e => { const v = Math.round(+e.target.value); if (isFinite(v) && v >= 5 && v <= 60) cfg.paso = v; guardarCfg(); pintarIni(); });
 $('#iMaquina').addEventListener('change', e => { cfg.maquina = e.target.value.slice(0, 40) || CFG_DEF.maquina; guardarCfg(); });
 
 /* ===== voz ===== */
@@ -166,6 +192,7 @@ if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = ele
 function decir(texto){
   if (S) S.avisos.push([ahora(), texto]);
   toast(texto);
+  if (!PEV.glob().voz) return;
   if (!window.speechSynthesis) return;
   try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; speechSynthesis.speak(u); } catch(e) {}
 }
@@ -208,6 +235,32 @@ function hrMedia(seg){ if (!S) return hrUlt; const t = ahora(), v = []; for (let
 function pintarFC(){ const vivo = hrUlt && ahora() - hrT < 5000;
   $('#fcIni').textContent = vivo ? hrUlt + ' ppm' : '— ppm'; $('#vHr').textContent = vivo ? hrUlt : '—'; }
 
+/* ===== GPS (solo con «Ritmo con GPS») ===== */
+let geoId = null, seg = null, fueraDesde = null, ultDesvio = 0;
+function objetivo(k){ return S.cfg.ritmo0 - S.cfg.paso * (k - 1); }
+function iniciarGps(previa){
+  if (!navigator.geolocation){ chip('#cGps', 'GPS: no hay', 'mal'); return; }
+  seg = GPS.Seguidor(previa); S.gps = seg.serie; $('#cGps').hidden = false; chip('#cGps', 'GPS buscando…', 'esp');
+  geoId = navigator.geolocation.watchPosition(p => {
+    const okp = seg.push(ahora(), p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+    chip('#cGps', 'GPS ±' + Math.round(p.coords.accuracy) + ' m', p.coords.accuracy <= 25 ? 'ok' : 'esp');
+    if (S && !S.fin){ S.diag.gps = Object.assign({}, seg.st); } },
+    e => chip('#cGps', 'GPS: ' + (e.code === 1 ? 'sin permiso' : 'sin señal'), 'mal'),
+    {enableHighAccuracy:true, maximumAge:0, timeout:20000});
+}
+function pararGps(){ try { if (geoId != null) navigator.geolocation.clearWatch(geoId); } catch(e) {} geoId = null; chip('#cGps', 'GPS apagado', ''); }
+function revisarRitmo(t){
+  if (!S.cfg.gps || S.fase !== 'rampa' || !S.gps) return;
+  const k = escalonActual(), obj = objetivo(k), r = GPS.ritmo(S.gps, t - 30000, t);
+  $('#vObj').textContent = GPS.fmt(obj); $('#vRitmo').textContent = GPS.fmt(r); $('#vDist').textContent = (GPS.distEn(S.gps, t) / 1000).toFixed(2).replace('.', ',');
+  const dentro = t - inicioFase() >= 40000, falta = proxEscalonEn(), callar = S.cfg.habla && falta <= (S.cfg.hablaSeg + 5) * 1000;
+  if (!dentro || callar || r == null){ fueraDesde = null; return; }
+  if (Math.abs(r - obj) <= DESVIO){ fueraDesde = null; return; }
+  if (fueraDesde == null) fueraDesde = t;
+  if (t - fueraDesde >= DESVIO_SEG * 1000 && t - ultDesvio >= 30000){ ultDesvio = t; fueraDesde = null;
+    decir((r > obj ? 'Más rápido' : 'Más despacio') + '. Vas a ' + GPS.voz(r) + '; objetivo ' + GPS.voz(obj) + '.'); }
+}
+
 /* ===== pantalla y batería ===== */
 let wl = null;
 async function pedirWake(){ if (!navigator.wakeLock) { chip('#cPant', 'Pantalla: sin API', 'mal'); return; }
@@ -224,7 +277,7 @@ if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; const p = 
 /* ===== sesión ===== */
 let S = null;
 function nueva(){ const t = ahora();
-  return {app:'pico-rampa', v:'1.1', inicio:t, fin:null, cfg:Object.assign({}, cfg), banda: dev ? (dev.name || '?') : null,
+  return {app:'pico-rampa', v:'1.3', inicio:t, fin:null, cfg:Object.assign({}, cfg), banda: dev ? (dev.name || '?') : null,
     fase:'cal', escalones:[], hr:[], rr:[], a1:[], resp:[], habla:[], avisos:[], paro:null, diag:{latidos:0, desconexiones:0, oculto:[]}}; }
 function guardarLocal(){ if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 function escalonActual(){ return S.escalones.length; }
@@ -233,29 +286,36 @@ function proxEscalonEn(){ const t = ahora(); return S.fase === 'cal' ? S.inicio 
 function subirEscalon(t){
   S.fase = 'rampa'; S.escalones.push([t, S.escalones.length + 1]); pitido();
   const pend = hablaPendiente(), marca = pend && !pend.resp ? ' Marca cómo hablaste.' : '';
-  decir((S.escalones.length === 1 ? 'Empieza la rampa. Sube un nivel. Escalón 1.' : 'Sube un nivel. Escalón ' + S.escalones.length + '.') + marca);
+  const k = S.escalones.length;
+  if (S.cfg.gps){ fueraDesde = null; decir((k === 1 ? 'Empieza la rampa. Escalón 1.' : 'Acelera. Escalón ' + k + '.') + ' Ritmo ' + GPS.voz(objetivo(k)) + '.' + marca); }
+  else decir((k === 1 ? 'Empieza la rampa. Sube un nivel. Escalón 1.' : 'Sube un nivel. Escalón ' + k + '.') + marca);
   guardarLocal();
 }
 /* ===== prueba del habla ===== */
 const HABLA_TXT = {facil:'fácil', cuesta:'cuesta', nopuede:'no puedo'};
+const RESP_TXT = {suave:'nariz suave', fuerte:'nariz fuerte', boca:'boca'};
+const PEND_MAX = 4.5; // ppm/min: escalón con el pulso todavía subiendo
+const resp2De = h => h ? (h.resp2 || (h.boca ? 'boca' : null)) : null;
 function ventanaConHabla(t){ return (S.habla || []).some(h => h.t0 < t && h.t0 + S.cfg.hablaSeg*1000 + HABLA_ASENT > t - 120000); }
 function hablaPendiente(){ const h = (S && S.habla || [])[(S && S.habla || []).length - 1]; if (!h) return null;
   const fin = h.t0 + S.cfg.hablaSeg*1000; return ahora() - fin < 75000 ? h : null; }
 function empezarHabla(t){ const esc = S.fase === 'cal' ? 0 : escalonActual();
-  S.habla.push({esc, t0:t, resp:null, boca:false, tResp:null}); pitido();
+  S.habla.push({esc, t0:t, resp:null, resp2:null, boca:false, tResp:null}); pitido();
   decir('Prueba del habla. Cuenta del uno al veinte en voz alta.'); guardarLocal(); pintarHabla(); }
 function responderHabla(r){ const h = hablaPendiente(); if (!h) return; h.resp = r; h.tResp = ahora(); guardarLocal(); pintarHabla(); }
-function bocaHabla(){ const h = hablaPendiente(); if (!h) return; h.boca = !h.boca; guardarLocal(); pintarHabla(); }
+function respHabla(r){ const h = hablaPendiente(); if (!h) return; h.resp2 = h.resp2 === r ? null : r; h.boca = h.resp2 === 'boca'; guardarLocal(); pintarHabla(); }
 function pintarHabla(){ const h = S && !S.fin ? hablaPendiente() : null, p = $('#panHabla');
   if (!h){ p.hidden = true; return; } p.hidden = false;
   $('#hTitulo').textContent = 'Prueba del habla · ' + (h.esc ? 'escalón ' + h.esc : 'calentamiento');
   $('#hInstr').textContent = ahora() < h.t0 + S.cfg.hablaSeg*1000 ? 'Cuenta del 1 al 20 en voz alta, ahora.' : h.resp ? 'Marcado: ' + HABLA_TXT[h.resp] + '. Puedes cambiarlo.' : '¿Cómo te fue contando?';
   [['#hFacil','facil'],['#hCuesta','cuesta'],['#hNo','nopuede']].forEach(([id,k]) => $(id).classList.toggle('sel', h.resp === k));
-  const b = $('#hBoca'); b.textContent = 'Tuve que abrir la boca: ' + (h.boca ? 'sí' : 'no'); b.classList.toggle('sel', h.boca); }
+  [['#rSuave','suave'],['#rFuerte','fuerte'],['#rBoca','boca']].forEach(([id,k]) => $(id).classList.toggle('sel', h.resp2 === k)); }
 $('#hFacil').onclick = () => responderHabla('facil');
 $('#hCuesta').onclick = () => responderHabla('cuesta');
 $('#hNo').onclick = () => responderHabla('nopuede');
-$('#hBoca').onclick = bocaHabla;
+$('#rSuave').onclick = () => respHabla('suave');
+$('#rFuerte').onclick = () => respHabla('fuerte');
+$('#rBoca').onclick = () => respHabla('boca');
 
 let ultGuardado = 0, ultCalc = 0, bajo075 = 0, avisado075 = false, artMalos = 0, ultArtAviso = 0;
 function tick(){
@@ -279,6 +339,7 @@ function tick(){
   const m = hrMedia(10);
   if (S.fase === 'rampa' && m != null && m >= S.cfg.parar){ S.paro = {t, hr: Math.round(m), motivo: 'llegó a ' + S.cfg.parar};
     decir('Llegaste a ' + S.cfg.parar + '. Fin de la rampa. Baja a nivel suave y camina cinco minutos.'); terminar(); return; }
+  revisarRitmo(t);
   if (t - ultGuardado > 15000){ ultGuardado = t; guardarLocal(); }
   pintarReloj(); pintarHabla();
 }
@@ -319,42 +380,88 @@ function grafico(sel){
 }
 
 /* ===== resultado ===== */
-function puntosRampa(s){ return s.a1.filter(p => p[5] > 0).map(p => ({t:p[0], a1:p[1], artPct:p[2], hr:p[3], vale:!!p[4] && !p[6], esc:p[5]})); }
+function mediaHR(s, a, b){ const h = s.hr.filter(x => x[0] >= a && x[0] < b).map(x => x[1]); return h.length ? h.reduce((p,c)=>p+c,0) / h.length : null; }
+function pendiente(s, t){ const a = mediaHR(s, t - 120000, t - 60000), b = mediaHR(s, t - 60000, t); return a != null && b != null ? b - a : null; }
+function puntosRampa(s){ return s.a1.filter(p => p[5] > 0).map(p => ({t:p[0], a1:p[1], artPct:p[2], hr:p[3], vale:!!p[4] && !p[6], esc:p[5], pend:pendiente(s, p[0])})); }
+/* ritmo (s/km) al pulso dado, interpolando entre los escalones que lo rodean */
+function ritmoEnFC(E, fc){
+  if (fc == null) return null; const P = E.filter(e => e.ritmo != null && e.hrA1 != null);
+  for (let i = 1; i < P.length; i++){ const A = P[i-1], B = P[i];
+    if ((A.hrA1 - fc) * (B.hrA1 - fc) <= 0 && A.hrA1 !== B.hrA1) return A.ritmo + (B.ritmo - A.ritmo) * (fc - A.hrA1) / (B.hrA1 - A.hrA1); }
+  return null;
+}
+/* cruce de las medianas por escalón (interpolado) */
+function cruceEsc(E, nivel){
+  for (let i = 1; i < E.length; i++){ const A = E[i-1], B = E[i];
+    if (A.a1 >= nivel && B.a1 < nivel) return Math.round(A.hrA1 + (B.hrA1 - A.hrA1) * (A.a1 - nivel) / (A.a1 - B.a1)); }
+  return null;
+}
 function calcular(s){
-  const pts = puntosRampa(s), U = H10.umbrales(pts);
+  const todos = puntosRampa(s);
   const porEsc = s.escalones.map((e, i) => { const t0 = e[0], t1 = i + 1 < s.escalones.length ? s.escalones[i+1][0] : (s.fin || ahora());
-    const hs = s.hr.filter(h => h[0] >= t0 && h[0] < t1).map(h => h[1]), ps = s.a1.filter(p => p[0] >= t0 && p[0] < t1);
-    const limpias = ps.filter(p => !p[6]), u = limpias[limpias.length-1] || null, hab = (s.habla || []).find(h => h.esc === e[1]) || null;
+    const hs = s.hr.filter(h => h[0] >= t0 && h[0] < t1).map(h => h[1]);
+    const lim = todos.filter(p => p.esc === e[1] && p.vale), hab = (s.habla || []).find(h => h.esc === e[1]) || null;
+    const ps = s.a1.filter(p => p[0] >= t0 && p[0] < t1 && !p[6]);
+    const pend = lim.length ? H10.mediana(lim.map(p => p.pend).filter(x => x != null)) : null;
     // pulso de referencia para el habla: el minuto antes de empezar a contar
     const hh = hab ? s.hr.filter(h => h[0] >= hab.t0 - 60000 && h[0] < hab.t0).map(h => h[1]) : [];
     return {n:e[1], dur:(t1-t0)/1000, hr: hs.length ? Math.round(hs.reduce((a,b)=>a+b,0)/hs.length) : null,
-      a1: u ? u[1] : null, art: u ? u[2] : null, vale: u ? !!u[4] : false,
-      habla: hab ? hab.resp : null, boca: hab ? hab.boca : false, hrHabla: hh.length ? Math.round(hh.reduce((a,b)=>a+b,0)/hh.length) : null}; });
-  const todos = H10.limpiarRR(s.rr.map(r => r[1])), artTot = s.rr.length ? 100 * todos.art / s.rr.length : null;
+      nv: lim.length, a1: lim.length ? H10.mediana(lim.map(p => p.a1)) : null,
+      min: lim.length ? Math.min(...lim.map(p => p.a1)) : null, max: lim.length ? Math.max(...lim.map(p => p.a1)) : null,
+      hrA1: lim.length ? H10.mediana(lim.map(p => p.hr)) : null,
+      art: ps.length ? ps[ps.length-1][2] : null, vale: lim.length >= 2,
+      pend, inestable: pend != null && pend > PEND_MAX,
+      habla: hab ? hab.resp : null, resp2: resp2De(hab), boca: resp2De(hab) === 'boca',
+      hrHabla: hh.length ? Math.round(hh.reduce((a,b)=>a+b,0)/hh.length) : null,
+      ritmo: s.gps && s.gps.length ? GPS.ritmo(s.gps, t0 + 30000, t1) : null,
+      obj: s.cfg.gps ? s.cfg.ritmo0 - s.cfg.paso * (e[1] - 1) : null}; });
+  const estables = porEsc.filter(e => e.vale && !e.inestable);
+  const usarTodos = estables.length < 3;
+  const excl = usarTodos ? [] : porEsc.filter(e => e.inestable).map(e => e.n);
+  const pts = todos.filter(p => p.vale && !excl.includes(p.esc));
+  const U = H10.umbrales(pts);
+  const E = (usarTodos ? porEsc.filter(e => e.vale) : estables);
+  const C = {c075: cruceEsc(E, 0.75), c05: cruceEsc(E, 0.5), excl, usarTodos};
+  C.dif = U.ok && C.c075 != null ? U.hr075 - C.c075 : null;
+  C.acuerdo = C.dif == null ? null : Math.abs(C.dif) <= 5;
+  C.central = U.ok ? (C.c075 != null && !C.acuerdo ? Math.round((U.hr075 + C.c075) / 2) : U.hr075) : C.c075;
+  C.ritmo075 = ritmoEnFC(E, C.central);
+  const all = H10.limpiarRR(s.rr.map(r => r[1])), artTot = s.rr.length ? 100 * all.art / s.rr.length : null;
   const rs = s.resp.filter(r => !r[2]).map(r => r[1]);
-  return {U, porEsc, artTot, pts, resp: rs.length ? H10.mediana(rs) : null, H: umbralHabla(porEsc, U, s)};
+  return {U, C, porEsc, artTot, pts, resp: rs.length ? H10.mediana(rs) : null, H: umbralHabla(porEsc, C, s)};
 }
-function umbralHabla(porEsc, U, s){
+function umbralHabla(porEsc, C, s){
   const res = porEsc.filter(e => e.habla && e.hrHabla != null), cal = (s.habla || []).find(h => h.esc === 0);
-  const H = {usada: !!(s.cfg.habla || (s.habla || []).length), n: res.length, cal: cal ? cal.resp : null, hr:null, tipo:null, de:null, a:null, nopuede:null, boca:null, dif:null, coincide:null};
+  const H = {usada: !!(s.cfg.habla || (s.habla || []).length), n: res.length, cal: cal ? cal.resp : null, hr:null, tipo:null, de:null, a:null, nopuede:null, fuerte:null, boca:null, dif:null, coincide:null};
   if (!H.usada) return H;
   const k = res.findIndex(e => e.habla !== 'facil');
   if (k > 0){ H.hr = Math.round((res[k-1].hrHabla + res[k].hrHabla) / 2); H.tipo = 'entre'; H.de = res[k-1].n; H.a = res[k].n; }
   else if (k === 0){ H.hr = res[0].hrHabla; H.tipo = 'menos'; H.a = res[0].n; }
   else if (res.length){ H.hr = res[res.length-1].hrHabla; H.tipo = 'mas'; H.de = res[res.length-1].n; }
   const np = res.find(e => e.habla === 'nopuede'); if (np) H.nopuede = np.hrHabla;
-  const bc = porEsc.find(e => e.boca && e.hrHabla != null); if (bc) H.boca = bc.hrHabla;
-  if (H.hr != null && H.tipo === 'entre' && U && U.ok){ H.dif = H.hr - U.hr075; H.coincide = Math.abs(H.dif) <= 8; }
+  const fu = porEsc.find(e => (e.resp2 === 'fuerte' || e.resp2 === 'boca') && e.hrHabla != null); if (fu) H.fuerte = fu.hrHabla;
+  const bc = porEsc.find(e => e.resp2 === 'boca' && e.hrHabla != null); if (bc) H.boca = bc.hrHabla;
+  if (H.hr != null && H.tipo === 'entre' && C && C.central != null){ H.dif = H.hr - C.central; H.coincide = Math.abs(H.dif) <= 8; }
   return H;
 }
 function resumenTexto(){
-  const s = S, R = calcular(s), U = R.U, fin = s.fin || ahora(), L = [];
+  const s = S, R = calcular(s), U = R.U, C = R.C, fin = s.fin || ahora(), L = [];
   L.push('Rampa α1 · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + '–' + hora(fin) + ' · ' + s.cfg.maquina + (s.banda ? ' · ' + s.banda : ''));
   L.push('Calentamiento ' + s.cfg.cal + ' min · escalones de ' + s.cfg.esc + ' min · ' + s.escalones.length + ' escalones · ' + (s.paro ? 'paró en ' + s.paro.hr + ' ppm' : 'terminada a mano'));
   if (U.ok){
-    L.push('Primer umbral (α1 0,75): ' + U.hr075 + ' ppm' + (U.cruza075 ? '' : ' (extrapolado)') + ' · segundo (α1 0,5): ' + U.hr05 + ' ppm' + (U.cruza05 ? '' : ' (extrapolado: α1 no llegó a 0,5)'));
-    L.push('Confianza: ' + (U.fiable ? 'buena' : 'baja: ' + U.motivo) + ' · r² ' + f2(U.r2) + ' · ' + U.n + ' ventanas válidas');
-    L.push('Contra tu techo de Z2 (' + s.cfg.techo + '): ' + (U.hr075 > s.cfg.techo ? '+' : '') + (U.hr075 - s.cfg.techo) + ' ppm');
+    const dudosa = C.acuerdo === false;
+    L.push('Primer umbral (α1 0,75): ' + (dudosa ? 'entre ' + Math.min(U.hr075, C.c075) + ' y ' + Math.max(U.hr075, C.c075) + ' ppm' : U.hr075 + ' ppm') + (U.cruza075 ? '' : ' (extrapolado)'));
+    L.push(' Recta de las ventanas usadas: ' + U.hr075 + ' ppm · cruce de las medianas por escalón: ' + (C.c075 != null ? C.c075 + ' ppm' : 'no cruzó') + (C.dif != null ? ' · diferencia ' + Math.abs(C.dif) + ' ppm' : ''));
+    L.push('Segundo umbral (α1 0,5): ' + (C.c05 != null ? C.c05 + ' ppm (cruce de medianas)' : U.hr05 + ' ppm' + (U.cruza05 ? '' : ' (extrapolado: α1 no llegó a 0,5)')));
+    const motivos = [];
+    if (!U.fiable) motivos.push(U.motivo);
+    if (dudosa) motivos.push('la recta y el cruce por escalones difieren ' + Math.abs(C.dif) + ' ppm');
+    if (C.c075 == null) motivos.push('las medianas por escalón no cruzan 0,75');
+    L.push('Confianza: ' + (motivos.length ? 'dudosa: ' + motivos.join('; ') + '. Repite la rampa' : 'buena') + ' · r² ' + f2(U.r2) + ' · ' + U.n + ' ventanas usadas');
+    if (C.excl.length) L.push(' Sin usar (pulso todavía subiendo, más de ' + String(PEND_MAX).replace('.', ',') + ' ppm/min): escalón ' + C.excl.join(', '));
+    else if (C.usarTodos && R.porEsc.some(e => e.inestable)) L.push(' Aviso: hay escalones con el pulso todavía subiendo, pero quedan muy pocos estables y se usaron todos');
+    if (s.cfg.gps) L.push('Ritmo en el primer umbral: ' + (C.ritmo075 != null ? GPS.fmt(C.ritmo075) + ' min/km (GPS, en llano)' : 'sin datos de GPS suficientes'));
+    L.push('Contra tu techo de Z2 (' + s.cfg.techo + '): ' + (C.central > s.cfg.techo ? '+' : '') + (C.central - s.cfg.techo) + ' ppm');
   } else L.push('Sin resultado: ' + U.motivo);
   const H = R.H;
   if (H.usada){
@@ -364,36 +471,64 @@ function resumenTexto(){
       if (H.tipo === 'entre') L.push(' Umbral del habla: ' + H.hr + ' ppm (entre el escalón ' + H.de + ' «fácil» y el ' + H.a + ' «' + HABLA_TXT[R.porEsc.find(e => e.n === H.a).habla] + '»)');
       else if (H.tipo === 'menos') L.push(' Umbral del habla: ' + H.hr + ' ppm o menos (ya costaba en el primer escalón marcado)');
       else L.push(' Umbral del habla: más de ' + H.hr + ' ppm (siempre fue fácil)');
-      if (H.dif != null) L.push(' Contra α1 0,75: ' + (H.dif > 0 ? '+' : '') + H.dif + ' ppm · ' + (H.coincide ? 'coinciden' : 'no coinciden: repite la rampa otro día'));
+      if (H.dif != null) L.push(' Contra α1 0,75 (' + C.central + ' ppm): ' + (H.dif > 0 ? '+' : '') + H.dif + ' ppm · ' + (H.coincide ? 'coinciden' : 'no coinciden: repite la rampa otro día'));
       L.push(' No pudiste hablar: ' + (H.nopuede != null ? 'desde ' + H.nopuede + ' ppm' : 'nunca'));
-      L.push(' Abriste la boca: ' + (H.boca != null ? 'desde ' + H.boca + ' ppm' : 'nunca'));
+      L.push(' Respiración fuerte o por la boca (fuera de contar): ' + (H.fuerte != null ? 'desde ' + H.fuerte + ' ppm' : 'nunca'));
+      L.push(' Por la boca: ' + (H.boca != null ? 'desde ' + H.boca + ' ppm' : 'nunca'));
     }
   }
-  L.push('Por escalón (FC media · α1 al final · artefactos' + (H.usada ? ' · habla' : '') + '):');
-  R.porEsc.forEach(e => L.push(' ' + e.n + ': ' + mmss(e.dur) + ' · ' + (e.hr || '—') + ' ppm · α1 ' + (e.a1 != null ? f2(e.a1) : '—') + ' · ' + (e.art != null ? f1(e.art) + ' %' : '—') + (e.vale ? '' : ' (no vale)') +
-    (H.usada ? ' · ' + (e.habla ? HABLA_TXT[e.habla] : '—') + (e.boca ? ', boca' : '') : '')));
-  L.push('Banda: ' + s.diag.latidos + ' latidos · artefactos ' + (R.artTot != null ? f1(R.artTot) + ' %' : '—') + ' · desconexiones ' + s.diag.desconexiones +
-    (R.resp != null ? ' · respiración (RR, experimental) ' + Math.round(R.resp) + '/min' : ''));
+  L.push('Por escalón (FC media · α1: mediana de las ventanas limpias, rango · artefactos' + (H.usada ? ' · habla · respiración' : '') + '):');
+  R.porEsc.forEach(e => L.push(' ' + e.n + ': ' + mmss(e.dur) + ' · ' + (e.hr || '—') + ' ppm · α1 ' + (e.a1 != null ? f2(e.a1) + ' (' + f2(e.min) + '–' + f2(e.max) + ', ' + e.nv + ' vent.)' : '—') +
+    ' · ' + (e.art != null ? f1(e.art) + ' %' : '—') + (e.vale ? '' : ' (no vale)') +
+    (H.usada ? ' · ' + (e.habla ? HABLA_TXT[e.habla] : '—') + (e.resp2 ? ', ' + RESP_TXT[e.resp2] : '') : '') +
+    (s.cfg.gps ? ' · ritmo ' + GPS.fmt(e.ritmo) + ' (objetivo ' + GPS.fmt(e.obj) + ')' : '') +
+    (e.inestable ? ' · ⚠ pulso subiendo ' + f1(e.pend) + ' ppm/min' : '')));
+  if (s.cfg.gps && s.gps && s.gps.length) L.push('GPS: ' + (GPS.distEn(s.gps, fin) / 1000).toFixed(2).replace('.', ',') + ' km' + (s.diag.gps ? ' · ' + s.diag.gps.aceptados + ' puntos, ' + s.diag.gps.malaPrecision + ' descartados por precisión, ' + s.diag.gps.saltos + ' saltos' : '') + ' · sin coordenadas guardadas');
+  L.push('Banda: ' + s.diag.latidos + ' latidos · artefactos ' + (R.artTot != null ? f1(R.artTot) + ' %' : '—') + ' · desconexiones ' + s.diag.desconexiones);
   return L.join('\n');
 }
 function pintarTabla(){ const R = calcular(S);
-  const cor = {facil:'F', cuesta:'C', nopuede:'N'};
-  $('#tabla').innerHTML = '<tr><th>#</th><th>Dur.</th><th>FC</th><th>α1</th><th>Art.</th><th>Habla</th></tr>' +
-    R.porEsc.map(e => '<tr><td>' + e.n + '</td><td>' + mmss(e.dur) + '</td><td>' + (e.hr || '—') + '</td><td>' + (e.a1 != null ? f2(e.a1) : '—') + '</td><td>' + (e.art != null ? f1(e.art) + ' %' : '—') + '</td><td>' + (e.habla ? cor[e.habla] + (e.boca ? ' b' : '') : '—') + '</td></tr>').join('') +
-    '<tr><td colspan="6" style="text-align:left;color:var(--mut)">Habla: F fácil · C cuesta · N no puedo · b abrió la boca. FC media de todo el escalón.</td></tr>'; }
-function terminar(){ if (!S || S.fin) return; S.fin = ahora(); const C = calcular(S); S.resultado = C.U; S.resultadoHabla = C.H; $('#panHabla').hidden = true; guardarLocal(); try { wl && wl.release(); } catch(e) {} mostrarFin(); }
-function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla(); grafico('#grafFin'); }
+  const cor = {facil:'F', cuesta:'C', nopuede:'N'}, rc = {suave:'s', fuerte:'f', boca:'b'};
+  const g = S.cfg.gps;
+  $('#tabla').innerHTML = '<tr><th>#</th><th>FC</th><th>α1 med.</th><th>Rango</th>' + (g ? '<th>Ritmo</th>' : '<th>Art.</th>') + '<th>Habla</th></tr>' +
+    R.porEsc.map(e => '<tr' + (e.inestable ? ' style="color:var(--esp)"' : '') + '><td>' + e.n + (e.inestable ? ' ⚠' : '') + '</td><td>' + (e.hr || '—') + '</td><td>' + (e.a1 != null ? f2(e.a1) : '—') + '</td><td>' +
+      (e.a1 != null ? f2(e.min) + '–' + f2(e.max) : '—') + '</td><td>' + (g ? GPS.fmt(e.ritmo) : e.art != null ? f1(e.art) + ' %' : '—') + '</td><td>' +
+      (e.habla ? cor[e.habla] : '—') + (e.resp2 ? ' · ' + rc[e.resp2] : '') + '</td></tr>').join('') +
+    '<tr><td colspan="6" style="text-align:left;color:var(--mut)">α1 med.: mediana de las ventanas limpias del escalón. ⚠ pulso todavía subiendo: no se usa. Habla: F fácil · C cuesta · N no puedo. Respiración: s nariz suave · f nariz fuerte · b boca.</td></tr>'; }
+function terminar(){ if (!S || S.fin) return; S.fin = ahora(); const C = calcular(S); S.resultado = Object.assign({}, C.U, {cruce075:C.C.c075, cruce05:C.C.c05, acuerdo:C.C.acuerdo, central:C.C.central, sinUsar:C.C.excl, ritmo075:C.C.ritmo075}); S.resultadoHabla = C.H; $('#panHabla').hidden = true; pararGps(); guardarLocal(); registrarRampa(); try { wl && wl.release(); } catch(e) {} mostrarFin(); }
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTabla(); grafico('#grafFin'); pintarZonas(); }
+/* zonas compartidas: el umbral de esta rampa pasa a ser el techo de todas las páginas, si lo apruebas */
+function pintarZonas(){ const R = calcular(S), C = R.C, U = R.U; const v = C.central;
+  $('#cardZonas').hidden = v == null; if (v == null) return;
+  const Z = PEV.zonas(), vt2 = C.c05 != null ? C.c05 : (U.ok ? U.hr05 : null);
+  $('#txtZonas').textContent = 'Primer umbral de esta rampa: ' + v + ' ppm' + (C.acuerdo === false ? ' (dudoso: los dos métodos difieren ' + Math.abs(C.dif) + ' ppm)' : '') + (vt2 ? ' · segundo: ' + vt2 : '') + '. Techo actual en todas las páginas: ' + Z.techo + ' (' + (Z.fuente || 'manual') + '). En bici se usa ' + (Z.offBici || 7) + ' ppm menos.';
+  if (!$('#iZTecho').value) $('#iZTecho').value = v;
+  $('#txtZonasOk').textContent = Z.fecha === S.inicio ? 'Ya está en uso.' : ''; }
+$('#bZonas').onclick = () => { const v = Math.round(+$('#iZTecho').value); if (!(v >= 110 && v <= 185)) { $('#txtZonasOk').textContent = 'Escribe un techo entre 110 y 185.'; return; }
+  const R = calcular(S), C = R.C, U = R.U;
+  PEV.setZonas({techo: v, vt1: C.central, vt2: C.c05 != null ? C.c05 : (U.ok ? U.hr05 : null), fuente: 'rampa ' + fecha(S.inicio) + ' · ' + S.cfg.maquina, fecha: S.inicio});
+  $('#txtZonasOk').textContent = 'Listo: techo ' + v + ' en Resolí, escaleras y cardio (bici ' + (v - (PEV.zonas().offBici || 7)) + ').'; };
+function registrarRampa(){ try { const R = calcular(S), C = R.C, hs = S.hr.map(h => h[1]);
+  PEV.agregar({id: 'rampa-' + S.inicio, app: 'pev', tipo: 'rampa', modalidad: S.cfg.gps ? 'correr' : /bici/i.test(S.cfg.maquina) ? 'bici' : 'escaladora', nombre: 'Rampa α1 · ' + S.cfg.maquina,
+    ini: S.inicio, fin: S.fin, min: Math.round((S.fin - S.inicio) / 60000), km: S.gps && S.gps.length ? Math.round(S.gps[S.gps.length-1][1]) / 1000 : null,
+    fc: hs.length ? Math.round(hs.reduce((a, b) => a + b, 0) / hs.length) : null, fcMax: hs.length ? Math.max(...hs) : null, muestras: {},
+    extra: {vt1: C.central, vt1Recta: R.U.ok ? R.U.hr075 : null, vt1Cruce: C.c075, vt2: C.c05, acuerdo: C.acuerdo, habla: R.H ? R.H.hr : null}});
+} catch(e) { console.warn('registro: ' + e.message); } }
 
 /* ===== botones ===== */
 $('#bEmpezar').onclick = () => { if (!dev) toast('Sin banda no hay α1: conéctala primero.');
   if (cfg.habla && cfg.esc < 3){ cfg.esc = 3; guardarCfg(); pintarIni(); toast('Con la prueba del habla los escalones son de 3 min o más: usaré 3.'); }
   S = nueva(); ultCalc = 0; bajo075 = 0; avisado075 = false; artMalos = 0;
-  mostrar('pVivo'); pedirWake(); pitido(); decir('Calentamiento de ' + cfg.cal + ' minutos. Suave.'); guardarLocal(); pintarReloj(); };
+  $('#filaGps').hidden = !cfg.gps; if (cfg.gps) iniciarGps();
+  mostrar('pVivo'); pedirWake(); pitido(); decir('Calentamiento de ' + cfg.cal + ' minutos. Suave.' + (cfg.gps ? ' Luego, escalón 1 a ' + GPS.voz(cfg.ritmo0) + '.' : '')); guardarLocal(); pintarReloj(); };
 $('#bEscYa').onclick = () => { if (S && !S.fin) { if (S.fase === 'cal') S.cfg.cal = (ahora() - S.inicio) / 60000; subirEscalon(ahora()); } };
 $('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
 $('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
 $('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
-$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; S.habla = S.habla || []; if (S.cfg.hablaSeg == null) S.cfg.hablaSeg = 20; mostrar('pVivo'); pedirWake(); pintarReloj(); };
+$('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; S.habla = S.habla || []; if (S.cfg.hablaSeg == null) S.cfg.hablaSeg = 20;
+  $('#filaGps').hidden = !S.cfg.gps;
+  if (S.cfg.gps) iniciarGps(S.gps || []);
+  mostrar('pVivo'); pedirWake(); pintarReloj(); };
 function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-rampa_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
 function blob(){ return new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type:'application/json'}); }
 function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -410,7 +545,7 @@ $('#bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(
   catch(e) { const r = document.createRange(); r.selectNodeContents($('#resumen')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
 $('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
 $('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
-$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; arranque(); };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; $('#iZTecho').value = ''; arranque(); };
 
 function arranque(){
   pintarIni(); mostrar('pIni');

@@ -1,6 +1,6 @@
 // Pico en vivo: guarda la app en el teléfono para abrirla sin señal.
-const CACHE = 'pev-0.3.2-1';
-const ARCH = ["./", "index.html", "escaleras.html", "rampa.html", "sensores.html", "lib-h10.js", "pev-comun.js", "manifest.webmanifest", "icono-192.png", "icono-512.png"];
+const CACHE = 'pev-0.5-1';
+const ARCH = ["./", "index.html", "resoli.html", "escaleras.html", "rampa.html", "trote.html", "salida.html", "sensores.html", "lib-h10.js", "lib-gps.js", "lib-pev.js", "pev-comun.js", "manifest.webmanifest", "icono-192.png", "icono-512.png"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCH.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // Primero lo guardado; si no está, la red; si no hay red y es una página, abre la app guardada en vez de dar error.
