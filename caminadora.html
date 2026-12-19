@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · Caminadora</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button.sel{outline:3px solid var(--txt)}
+button.on{background:#5a2020;border-color:var(--mal);color:#fff}
+.grande{display:block;width:100%;font-size:20px;padding:16px;margin:10px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+input[type=number],select{background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px;width:84px}
+select{width:auto;max-width:65%}
+label.chk{justify-content:flex-start} label.chk input{width:22px;height:22px}
+.opc{display:flex;gap:6px}.opc button{flex:1;min-height:40px;padding:6px;font-size:14px}
+#chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#000;border-bottom:1px solid #15171c}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}
+.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.esp{border-color:#6b5520;color:var(--esp)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.big{background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.big small{display:block;color:var(--mut);font-size:12px}
+.big b{display:block;font-size:46px;line-height:1.1;font-weight:800}
+.ctl{display:grid;grid-template-columns:64px 1fr 64px;gap:6px;align-items:center;margin-top:6px}
+.ctl button{font-size:28px;font-weight:800;min-height:58px;padding:0}
+.ctl div{text-align:center;background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:4px}
+.ctl div small{display:block;color:var(--mut);font-size:12px}.ctl div b{font-size:30px}
+.datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.datos div{background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:12px;color:var(--mut)}
+.datos b{display:block;font-size:19px;color:var(--txt)}
+#fase{font-size:17px;font-weight:700;text-align:center;margin:6px 0}
+#faseSub{text-align:center;color:var(--mut);font-size:13px}
+.tramos label{margin:3px 0;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:4px 3px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
+.panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
+#tenue{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#333;align-items:center;justify-content:center;text-align:center;font-size:14px}
+a{color:var(--acc)}
+</style>
+<script src="lib-h10.js"></script>
+<script src="lib-gps.js"></script>
+<script src="lib-pev.js"></script>
+<script src="pev-comun.js"></script>
+</head>
+<body>
+<header id="chips">
+  <span class="chip" id="cBanda">Banda —</span>
+  <span class="chip" id="cPant">Pantalla —</span>
+  <span class="chip" id="cBat">Batería —</span>
+</header>
+<main>
+<section id="pIni">
+  <h1>Caminadora</h1>
+  <div class="sub">Pico en vivo · caminadora v1 · subida con pulso bajo control · <a href="./">← Inicio</a></div>
+  <div class="card" id="cardReanudar" hidden>
+    <h2>Hay una sesión sin terminar</h2>
+    <div class="meta" id="txtReanudar"></div>
+    <div class="row"><button class="pri" id="bReanudar">Seguir esa sesión</button></div>
+  </div>
+  <div class="card">
+    <h2>1 · Banda</h2>
+    <div class="meta">H10 o H9. <b id="fcIni">— ppm</b> · Si también la usa el Garmin, conéctala a él por ANT+ y cierra la app de Polar.</div>
+    <div class="row"><button id="bBanda">Conectar banda</button><button id="bProbarVoz">Probar voz</button></div>
+  </div>
+  <div class="card">
+    <h2>2 · Máquina y peso</h2>
+    <label>Caminadora <select id="selMaq"></select></label>
+    <div class="meta" id="txtMaq"></div>
+    <label>Peso del chaleco (kg, 0 sin chaleco) <input type="number" id="iCarga" min="0" max="30" step="0.1"></label>
+    <div class="meta" id="txtCarga"></div>
+    <label>Techo de pulso (ppm) <input type="number" id="iTecho" min="110" max="185"></label>
+    <label class="chk"><input type="checkbox" id="iA1"> α1 en vivo (H10, experimental)</label>
+  </div>
+  <div class="card">
+    <h2>3 · Sesión</h2>
+    <div class="opc" id="oModo"><button data-v="libre">Libre</button><button data-v="pico">Pico en la caminadora</button></div>
+    <div id="bloqLibre">
+      <label>Velocidad inicial (km/h) <input type="number" id="iVel0" min="0.5" max="20" step="0.1"></label>
+      <label>Inclinación inicial (%) <input type="number" id="iIncl0" min="0" max="30" step="1"></label>
+    </div>
+    <div id="bloqPico" hidden>
+      <div class="meta">Elige tramos del Pico. La app pone su inclinación y la velocidad de tu ritmo sostenible, más rápida por ser máquina y corregida por el chaleco. El pulso manda.</div>
+      <div class="tramos" id="listaTramos"></div>
+      <label>Parte de cada tramo (%) <input type="number" id="iPct" min="5" max="100" step="5"></label>
+      <label class="chk"><input type="checkbox" id="iSaltar"> Saltar las bajadas (en la caminadora van en plano)</label>
+      <div style="overflow-x:auto"><table id="tablaPlan"></table></div>
+      <div class="meta" id="txtPlan"></div>
+    </div>
+  </div>
+  <button class="pri grande" id="bEmpezar">Empezar</button>
+</section>
+
+<section id="pVivo" hidden>
+  <div id="fase">Libre</div>
+  <div id="faseSub"></div>
+  <div class="grid">
+    <div class="big"><small>Pulso · techo <span id="vTechoTxt">—</span></small><b id="vHr">—</b></div>
+    <div class="big"><small>Subida m/min</small><b id="vMmin">—</b><small id="vMminP">en el Pico —</small></div>
+  </div>
+  <div class="ctl"><button id="bVelMenos">−</button><div><small>Velocidad km/h</small><b id="vVel">—</b></div><button id="bVelMas">+</button></div>
+  <div class="ctl"><button id="bInclMenos">−</button><div><small>Inclinación %</small><b id="vIncl">—</b></div><button id="bInclMas">+</button></div>
+  <div class="datos">
+    <div>Tiempo<b id="vTiempo">0:00</b></div>
+    <div>Distancia km<b id="vKm">0,00</b></div>
+    <div>Subida m<b id="vUp">0</b></div>
+  </div>
+  <div class="datos">
+    <div>km-esfuerzo<b id="vKmE">0,00</b></div>
+    <div>m por 100 latidos<b id="vM100">—</b></div>
+    <div>Sobre el techo<b id="vSobre">0:00</b></div>
+  </div>
+  <div class="datos" id="filaA1" hidden><div>α1<b id="vA1">—</b></div><div>min/km-e<b id="vRkm">—</b></div><div>FC media<b id="vFcMed">—</b></div></div>
+  <div class="row"><button id="bAgarre">Me agarré</button><button id="bPausa">Pausa</button><button id="bTenue">Pantalla negra</button><button class="peligro" id="bTerminar">Terminar</button></div>
+  <div class="panel" id="panTerminar" hidden>¿Terminar la sesión?<div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">No</button></div></div>
+  <div class="meta">Marca aquí cada cambio que hagas en la máquina. «Me agarré» saca ese rato del cálculo: las barras cargan parte de tu peso.</div>
+</section>
+
+<section id="pFin" hidden>
+  <h1>Resultado</h1>
+  <div class="card"><pre id="resumen"></pre></div>
+  <div class="card"><h2>Por tramo</h2><div style="overflow-x:auto"><table id="tablaFin"></table></div></div>
+  <div class="row"><button class="pri" id="bGuardar">Guardar archivo</button><button id="bCopiar">Copiar resumen</button><button id="bNueva">Nueva sesión</button></div>
+  <div class="meta" id="tGuardar"></div>
+  <div class="panel" id="panNueva" hidden>Esta sesión ya está en tu registro. ¿Empezar otra?<div class="row"><button class="peligro" id="bNuevaSi">Sí</button><button id="bNuevaNo">No</button></div></div>
+</section>
+</main>
+<div id="tenue">Pantalla negra · toca dos veces para volver</div>
+<div id="toast"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const ahora = () => (window.__reloj ? window.__reloj() : Date.now());
+const pad = n => String(n).padStart(2, '0');
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+const f2 = x => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
+function mmss(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+pad(m)+':'+pad(x) : m+':'+pad(x); }
+function hora(t){ const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fecha(t){ const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT = null;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 4000); }
+function chip(sel, txt, cls){ const el = $(sel); el.textContent = txt; el.className = 'chip ' + (cls || ''); }
+function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0,0); }
+const KEY = 'pev_cam_sesion_v1', KEYCFG = 'pev_cam_cfg_v1';
+const CAL = 5;   // minutos de calentamiento que no cuentan para el modelo
+const CFG_DEF = {maq:null, carga:0, techo:150, a1:false, modo:'libre', vel0:3.0, incl0:15, tramos:[1,2,3,4], pct:25, saltar:true};
+const cfg = Object.assign({}, CFG_DEF, PEV.leer(KEYCFG, {}));
+(function(){ const Z = PEV.zonas(); if (Z.fecha && Z.fecha !== cfg.zfecha){ cfg.techo = Z.techo; cfg.zfecha = Z.fecha; } else if (!PEV.leer(KEYCFG, null)) cfg.techo = Z.techo; })();
+function guardarCfg(){ PEV.escribir(KEYCFG, cfg); }
+const maqs = () => PEV.maquinas('caminadora');
+const maqAct = () => maqs().find(m => m.id === cfg.maq) || maqs()[0] || PEV.MAQ_DEF[0];
+const TRAMOS = PEV.RUTAS.tetero.seg.slice(0, 9);
+
+/* ===== inicio ===== */
+function plan(){ const m = maqAct(), E = PEV.estimar(PEV.registro());
+  return PEV.planCaminadora(cfg.tramos, cfg.pct / 100, E.sost, {inclMax: m.inclMax, pasoVel: m.pasoVel, pasoIncl: m.pasoIncl, carga: cfg.carga, bajadas: cfg.saltar ? 'saltar' : 'plano'}); }
+function pintarIni(){
+  const L = maqs(), m = maqAct();
+  $('#selMaq').innerHTML = L.map(x => '<option value="' + escH(x.id) + '">' + escH(x.n) + (x.gym ? ' · ' + escH(x.gym) : '') + '</option>').join(''); $('#selMaq').value = m.id;
+  $('#txtMaq').textContent = 'Hasta ' + m.inclMax + ' % · cada toque: ' + String(m.pasoVel).replace('.', ',') + ' km/h y ' + m.pasoIncl + ' %. Se edita en el Inicio › ⚙ › Mis máquinas.';
+  $('#iCarga').value = cfg.carga; $('#iTecho').value = cfg.techo; $('#iA1').checked = cfg.a1; $('#iVel0').value = cfg.vel0; $('#iIncl0').value = cfg.incl0; $('#iPct').value = cfg.pct; $('#iSaltar').checked = cfg.saltar;
+  const M = PEV.mod(); $('#txtCarga').textContent = M.cargaPico == null ? 'Pon el peso del chaleco del Pico en el Inicio › ⚙ › Perfil para que la app corrija la diferencia.' : 'Chaleco del Pico: ' + f1(M.cargaPico) + ' kg' + (cfg.carga < M.cargaPico ? ' · hoy llevas menos: la app te verá ' + Math.round((PEV.kCarga(cfg.carga) - 1) * 100) + ' % más lento en el Pico.' : '.');
+  document.querySelectorAll('#oModo button').forEach(b => b.classList.toggle('sel', b.dataset.v === cfg.modo));
+  $('#bloqLibre').hidden = cfg.modo !== 'libre'; $('#bloqPico').hidden = cfg.modo !== 'pico';
+  $('#listaTramos').innerHTML = TRAMOS.map((s, i) => { const g = (s.up - s.dn) / (s.km * 10);
+    return '<label class="chk"><input type="checkbox" data-t="' + i + '"' + (cfg.tramos.includes(i) ? ' checked' : '') + '> ' + escH(s.de + ' → ' + s.a) + ' <span class="meta">' + f1(s.km) + ' km · +' + s.up + ' · ' + Math.round(g) + ' %</span></label>'; }).join('');
+  if (cfg.modo === 'pico') { const p = plan();
+    $('#tablaPlan').innerHTML = '<tr><th>Tramo</th><th>%</th><th>km/h</th><th>min</th><th>+m</th></tr>' + p.pasos.map(x => '<tr><td>' + escH(x.n) + (x.bajada ? ' (plano)' : '') + '</td><td>' + x.incl + '</td><td>' + f1(x.vel) + '</td><td>' + mmss(x.min * 60) + '</td><td>' + x.up + '</td></tr>').join('');
+    const E = PEV.estimar(PEV.registro());
+    $('#txtPlan').textContent = p.pasos.length ? 'Total ' + mmss(p.min * 60) + ' · +' + p.up + ' m. Ritmo sostenible ' + mmss(E.sost.r * 60) + ' min/km-e' + (E.sost.def ? ' (supuesto)' : '') + '; factor de máquina ' + String(PEV.mod().fMaq).replace('.', ',') + '. Calienta 5 min antes a tu gusto.' : 'Elige al menos un tramo.'; }
+  $('#bEmpezar').textContent = cfg.modo === 'pico' ? 'Empezar · Pico en la caminadora' : 'Empezar · libre';
+}
+$('#selMaq').onchange = e => { cfg.maq = e.target.value; guardarCfg(); pintarIni(); };
+document.querySelectorAll('#oModo button').forEach(b => b.onclick = () => { cfg.modo = b.dataset.v; guardarCfg(); pintarIni(); });
+$('#listaTramos').addEventListener('change', e => { const i = +e.target.dataset.t; if (isNaN(i)) return; cfg.tramos = cfg.tramos.filter(x => x !== i); if (e.target.checked) cfg.tramos.push(i); guardarCfg(); pintarIni(); });
+[['#iCarga','carga',0,30],['#iTecho','techo',110,185],['#iVel0','vel0',0.5,20],['#iIncl0','incl0',0,30],['#iPct','pct',5,100]].forEach(([id, k, lo, hi]) =>
+  $(id).addEventListener('change', e => { const v = +e.target.value; if (isFinite(v) && v >= lo && v <= hi) cfg[k] = k === 'techo' || k === 'incl0' ? Math.round(v) : Math.round(v * 10) / 10; guardarCfg(); pintarIni(); }));
+$('#iA1').onchange = e => { cfg.a1 = e.target.checked; guardarCfg(); };
+$('#iSaltar').onchange = e => { cfg.saltar = e.target.checked; guardarCfg(); pintarIni(); };
+
+/* ===== voz ===== */
+let voz = null;
+function elegirVoz(){ if (!window.speechSynthesis) return; const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  voz = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang) && v.localService) || vs.find(v => v.localService) || vs[0] || null; }
+if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+const hablarNum = x => String(Math.round(x * 10) / 10).replace('.', ' coma ');
+function decir(texto){
+  if (S) S.avisos.push([ahora(), texto]);
+  toast(texto); if (window.__dichos) window.__dichos.push(texto);
+  if (!PEV.glob().voz || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; speechSynthesis.speak(u); } catch(e) {}
+}
+$('#bProbarVoz').onclick = () => { elegirVoz(); const s = S; S = null; decir('Prueba de voz. Techo ' + cfg.techo + '.'); S = s; };
+
+/* ===== banda ===== */
+let dev = null, hrUlt = null, hrT = 0;
+function onHRData(hr, rrs, t){ hrUlt = hr; hrT = t;
+  if (S && !S.fin && !S.pausa){ S.hr.push([t, hr]); rrs.forEach(r => S.rr.push([t, r])); S.diag.latidos += rrs.length; } pintarFC(); }
+function onHR(ev){ const dv = ev.target.value, fl = dv.getUint8(0); let i = 1;
+  const hr = (fl & 1) ? dv.getUint16(i, true) : dv.getUint8(i); i += (fl & 1) ? 2 : 1; if (fl & 0x08) i += 2;
+  const rrs = []; if (fl & 0x10) while (i + 1 < dv.byteLength) { rrs.push(Math.round(dv.getUint16(i, true) / 1024 * 1000)); i += 2; }
+  onHRData(hr, rrs, ahora()); }
+async function enlazar(){ const srv = await dev.gatt.connect(); const ch = await (await srv.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged', onHR); await ch.startNotifications(); let bat = null;
+  try { bat = (await (await (await srv.getPrimaryService('battery_service')).getCharacteristic('battery_level')).readValue()).getUint8(0); } catch(e) {}
+  chip('#cBanda', (dev.name || 'Banda').replace(/^Polar /, '') + (bat != null ? ' ' + bat + ' %' : ''), 'ok'); }
+async function conectarBanda(){ if (!navigator.bluetooth) { toast('Este navegador no tiene Bluetooth.'); return; }
+  try { dev = await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}], optionalServices:['battery_service']});
+    dev.addEventListener('gattserverdisconnected', async () => { chip('#cBanda', 'Banda desconectada', 'mal'); if (S && !S.fin) { S.diag.desconexiones++; decir('Banda desconectada.'); }
+      for (let n = 1; n <= 5; n++) { try { await new Promise(r => setTimeout(r, 2000)); await enlazar(); if (S && !S.fin) decir('Banda conectada otra vez.'); return; } catch(e) {} } });
+    await enlazar(); } catch(e) { if (e.name !== 'NotFoundError') toast('Banda: ' + e.message); } }
+$('#bBanda').onclick = conectarBanda;
+function pintarFC(){ const vivo = hrUlt && ahora() - hrT < 5000; $('#fcIni').textContent = vivo ? hrUlt + ' ppm' : '— ppm';
+  const el = $('#vHr'); el.textContent = vivo ? hrUlt : '—'; const tc = S ? S.cfg.techo : cfg.techo;
+  el.style.color = !vivo ? '' : hrUlt > tc ? 'var(--mal)' : hrUlt >= tc - 3 ? 'var(--esp)' : 'var(--ok)'; }
+
+/* ===== pantalla ===== */
+let wl = null;
+async function pedirWake(){ if (!navigator.wakeLock) { chip('#cPant', 'Pantalla: sin API', 'mal'); return; }
+  try { wl = await navigator.wakeLock.request('screen'); chip('#cPant', 'Pantalla fija', 'ok'); wl.addEventListener('release', () => chip('#cPant', 'Pantalla libre', 'esp')); } catch(e) { chip('#cPant', 'Pantalla: ' + e.name, 'mal'); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { guardarLocal(); return; } if (S && !S.fin) pedirWake(); });
+if (navigator.getBattery) navigator.getBattery().then(b => { const p = () => chip('#cBat', 'Batería ' + Math.round(b.level*100) + ' %', b.level < 0.2 ? 'mal' : ''); b.addEventListener('levelchange', p); p(); }).catch(() => {});
+let tToque = 0;
+$('#bTenue').onclick = () => { $('#tenue').style.display = 'flex'; };
+$('#tenue').addEventListener('click', () => { const t = Date.now(); if (t - tToque < 450) $('#tenue').style.display = 'none'; tToque = t; });
+
+/* ===== sesión ===== */
+let S = null;
+function nueva(){ const t = ahora(), m = maqAct(), p = cfg.modo === 'pico' ? plan() : null, v0 = p && p.pasos.length ? p.pasos[0] : {vel: cfg.vel0, incl: cfg.incl0};
+  return {app:'pico-caminadora', v:'1', inicio:t, fin:null, cfg: Object.assign({}, cfg), maq: Object.assign({}, m), banda: dev ? (dev.name || '?') : null,
+    plan: p, paso: 0, pasoIni: t, cambios: [[t, v0.vel, v0.incl, 0]], vel: v0.vel, incl: v0.incl, agarre: 0,
+    hr: [], rr: [], a1: [], pausas: [], pausa: null, avisos: [], sobre: 0, diag: {latidos: 0, desconexiones: 0}}; }
+function guardarLocal(){ if (S) PEV.escribir(KEY, S); }
+function enPausa(s, t){ return s.pausas.some(x => t >= x[0] && t < x[1]) || (s.pausa != null && t >= s.pausa); }
+function activo(s, t){ let p = 0; s.pausas.forEach(x => { if (x[1] > x[0]) p += Math.min(x[1], t) - Math.min(x[0], t); }); if (s.pausa != null && t > s.pausa) p += t - s.pausa; return Math.max(0, t - s.inicio - p); }
+/* recorre la sesión segundo a segundo: distancia sobre la banda, horizontal y subida (inclinación = subida/avance) */
+function integrar(s, tFin){
+  const C = s.cambios, segs = []; let km = 0, hz = 0, up = 0, upOk = 0, kmEOk = 0, minOk = 0, agarreSeg = 0;
+  for (let k = 0; k < C.length; k++) {
+    const a = C[k][0], b = k + 1 < C.length ? C[k+1][0] : tFin; if (b <= a) continue;
+    const dur = (activo(s, b) - activo(s, a)) / 1000, g = C[k][2] / 100, d = C[k][1] / 3.6 * dur, h = d / Math.sqrt(1 + g*g), z = h * g;
+    km += d / 1000; hz += h / 1000; up += z;
+    const ag = !!C[k][3]; if (ag) agarreSeg += dur;
+    segs.push({a, b, dur, vel: C[k][1], incl: C[k][2], agarre: ag, km: d / 1000, hz: h / 1000, up: z});
+    if (!ag) { upOk += z; kmEOk += h / 1000 + z / 100; minOk += dur / 60; }
+  }
+  return {segs, km, hz, up, upOk, kmE: hz + up / 100, kmEOk, minOk, agarreSeg}; }
+function fcEntre(s, a, b){ const v = s.hr.filter(h => h[0] >= a && h[0] < b).map(h => h[1]); return v.length ? {avg: Math.round(v.reduce((x, y) => x + y, 0) / v.length), max: Math.max(...v), n: v.length} : null; }
+function latidosEntre(s, a, b){ let lat = 0; for (let i = 1; i < s.hr.length; i++) { const t0 = s.hr[i-1][0], t1 = s.hr[i][0]; if (t1 <= a || t0 >= b || t1 - t0 > 10000) continue;
+  lat += s.hr[i-1][1] * (Math.min(t1, b) - Math.max(t0, a)) / 60000; } return lat; }
+/* tramos para el modelo: inclinación ≥ 10 %, sin agarrarse, 3 min o más, después del calentamiento */
+function muestras(s, I){ const desde = s.inicio + CAL * 60000, out = [];
+  I.segs.forEach(g => { if (g.agarre || g.incl < 10) return; const a = Math.max(g.a, desde); if (g.b - a < 180000) return;
+    const fr = (g.b - a) / (g.b - g.a), dur = g.dur * fr / 60, f = fcEntre(s, a, g.b);
+    out.push({kmE: +(g.hz * fr + g.up * fr / 100).toFixed(3), min: +dur.toFixed(2), fc: f ? f.avg : null, incl: g.incl, vel: g.vel}); });
+  return out; }
+function setVel(v, porPlan){ if (!S || S.fin) return; const m = S.maq; v = Math.max(0.5, Math.min(20, Math.round(v / m.pasoVel) * m.pasoVel)); v = Math.round(v * 10) / 10;
+  if (v === S.vel) return; S.vel = v; S.cambios.push([ahora(), S.vel, S.incl, S.agarre]); if (!porPlan) guardarLocal(); pintarVivo(); }
+function setIncl(v, porPlan){ if (!S || S.fin) return; const m = S.maq; v = Math.max(0, Math.min(m.inclMax || 20, Math.round(v / m.pasoIncl) * m.pasoIncl));
+  if (v === S.incl) return; S.incl = v; S.cambios.push([ahora(), S.vel, S.incl, S.agarre]); if (!porPlan) guardarLocal(); pintarVivo(); }
+$('#bVelMas').onclick = () => setVel(S.vel + S.maq.pasoVel); $('#bVelMenos').onclick = () => setVel(S.vel - S.maq.pasoVel);
+$('#bInclMas').onclick = () => setIncl(S.incl + S.maq.pasoIncl); $('#bInclMenos').onclick = () => setIncl(S.incl - S.maq.pasoIncl);
+$('#bAgarre').onclick = () => { if (!S || S.fin) return; S.agarre = S.agarre ? 0 : 1; S.cambios.push([ahora(), S.vel, S.incl, S.agarre]);
+  decir(S.agarre ? 'Agarrado: este rato no cuenta.' : 'Suelto otra vez.'); guardarLocal(); pintarVivo(); };
+$('#bPausa').onclick = () => { if (!S || S.fin) return; const t = ahora();
+  if (S.pausa) { S.pausas.push([S.pausa, t]); if (S.plan) S.pasoIni += t - S.pausa; S.pausa = null; decir('Seguimos.'); }
+  else { S.pausa = t; decir('En pausa.'); }
+  $('#bPausa').textContent = S.pausa ? 'Seguir' : 'Pausa'; guardarLocal(); pintarVivo(); };
+$('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
+$('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
+$('#bTermSi').onclick = () => { $('#panTerminar').hidden = true; terminar(); };
+
+function anunciarPaso(){ const p = S.plan.pasos[S.paso]; if (!p) return;
+  setVel(p.vel, true); setIncl(p.incl, true);
+  decir((S.paso === 0 ? 'Empieza. ' : 'Siguiente: ') + p.n.replace(/ → /, ' a ') + '. Pon ' + p.incl + ' por ciento, ' + hablarNum(p.vel) + ' kilómetros por hora' + (p.bajada ? ', en plano: esta parte en el Pico es bajada.' : '.')); }
+let ultTick = 0, sobreDesde = null, ultSobre = 0, ultA1 = 0, ultGuardado = 0;
+function tick(){
+  if (!S || S.fin) return; const t = ahora(), dt = ultTick ? Math.min(5, (t - ultTick) / 1000) : 0; ultTick = t;
+  if (S.pausa) { pintarVivo(); return; }
+  const hr = hrUlt && t - hrT < 5000 ? hrUlt : null;
+  if (hr != null && hr > S.cfg.techo) { S.sobre += dt; if (sobreDesde == null) sobreDesde = t;
+    if (t - sobreDesde >= 20000 && t - ultSobre >= 60000) { ultSobre = t; const nv = Math.round((S.vel - 2 * S.maq.pasoVel) * 10) / 10;
+      decir('Pulso ' + hr + '. Baja a ' + hablarNum(nv) + ' y márcalo.'); } }
+  else sobreDesde = null;
+  if (S.plan && S.paso < S.plan.pasos.length) { const p = S.plan.pasos[S.paso];
+    if ((t - S.pasoIni) / 60000 >= p.min) { S.paso++; S.pasoIni = t;
+      if (S.paso < S.plan.pasos.length) anunciarPaso(); else decir('Plan completo: ' + S.plan.up + ' metros del Pico. Sigue suave o termina.'); } }
+  if (S.cfg.a1 && t - ultA1 >= 15000) { ultA1 = t; const A = H10.alfa1(H10.ventana(S.rr, t, 120)); if (A.a1 != null) S.a1.push([t, A.a1, A.artPct, A.hr, A.vale ? 1 : 0]); }
+  if (t - ultGuardado >= 10000) { ultGuardado = t; guardarLocal(); }
+  pintarVivo();
+}
+setInterval(tick, 1000);
+function pintarVivo(){
+  if (!S) return; const t = ahora(), I = integrar(S, t), act = activo(S, t) / 1000;
+  const g = S.incl / 100, mmin = S.agarre || S.pausa ? 0 : S.vel * 1000 / 60 * g / Math.sqrt(1 + g*g);
+  $('#vVel').textContent = f1(S.vel); $('#vIncl').textContent = S.incl; $('#vTechoTxt').textContent = S.cfg.techo;
+  $('#vMmin').textContent = mmin ? f1(mmin) : '—'; $('#vMminP').textContent = 'en el Pico ~' + (mmin ? f1(PEV.equivPico(mmin, S.cfg.carga)) : '—');
+  $('#vTiempo').textContent = mmss(act); $('#vKm').textContent = f2(I.km); $('#vUp').textContent = Math.round(I.up); $('#vKmE').textContent = f2(I.kmE);
+  const lat = latidosEntre(S, S.inicio, t); $('#vM100').textContent = lat > 100 && I.upOk > 5 ? f1(I.upOk / lat * 100) : '—';
+  $('#vSobre').textContent = mmss(S.sobre);
+  $('#filaA1').hidden = !S.cfg.a1; const ua = S.a1.length ? S.a1[S.a1.length-1] : null; $('#vA1').textContent = ua ? f2(ua[1]) : '—';
+  $('#vRkm').textContent = I.kmEOk > 0.05 ? mmss(I.minOk / I.kmEOk * 60) : '—'; const fm = fcEntre(S, S.inicio, t + 1); $('#vFcMed').textContent = fm ? fm.avg : '—';
+  $('#bAgarre').classList.toggle('on', !!S.agarre); $('#bAgarre').textContent = S.agarre ? 'Agarrado · tocar al soltar' : 'Me agarré';
+  if (S.pausa) { $('#fase').textContent = 'En pausa'; $('#faseSub').textContent = ''; }
+  else if (S.plan && S.paso < S.plan.pasos.length) { const p = S.plan.pasos[S.paso], rest = p.min * 60 - (t - S.pasoIni) / 1000;
+    $('#fase').textContent = (S.paso + 1) + '/' + S.plan.pasos.length + ' · ' + p.n; $('#faseSub').textContent = 'Plan: ' + p.incl + ' % · ' + f1(p.vel) + ' km/h · faltan ' + mmss(rest) + (p.bajada ? ' · en el Pico es bajada' : ''); }
+  else { $('#fase').textContent = S.plan ? 'Plan completo · ' + S.plan.up + ' m del Pico' : 'Libre'; $('#faseSub').textContent = act < CAL * 60 ? 'Calentamiento: los primeros ' + CAL + ' min no cuentan para tu ritmo' : ''; }
+  pintarFC();
+}
+function empezar(){ S = nueva(); ultTick = 0; sobreDesde = null; ultSobre = 0; ultA1 = 0; mostrar('pVivo'); pedirWake(); $('#bPausa').textContent = 'Pausa';
+  if (S.plan && S.plan.pasos.length) anunciarPaso(); else decir('Empieza. ' + hablarNum(S.vel) + ' kilómetros por hora, ' + S.incl + ' por ciento. Techo ' + S.cfg.techo + '.');
+  guardarLocal(); pintarVivo(); }
+$('#bEmpezar').onclick = () => { if (cfg.modo === 'pico' && !plan().pasos.length) { toast('Elige al menos un tramo.'); return; } empezar(); };
+function terminar(){ if (!S || S.fin) return; const t = ahora(); if (S.pausa) { S.pausas.push([S.pausa, t]); S.pausa = null; }
+  S.fin = t; guardarLocal(); registrar(); try { wl && wl.release(); } catch(e) {} decir('Sesión terminada.'); mostrarFin(); }
+
+/* ===== resultado y registro ===== */
+function calcular(s){ const fin = s.fin || ahora(), I = integrar(s, fin), act = activo(s, fin) / 1000, lat = latidosEntre(s, s.inicio, fin), M = muestras(s, I), fc = fcEntre(s, s.inicio, fin + 1);
+  const subiendo = I.segs.filter(g => !g.agarre && g.incl >= 10 && g.dur >= 60), mejor = subiendo.length ? Math.max(...subiendo.map(g => g.up / (g.dur / 60))) : null;
+  const minSub = subiendo.reduce((a, g) => a + g.dur, 0) / 60, upSub = subiendo.reduce((a, g) => a + g.up, 0);
+  return {I, act, lat, M, fc, mmin: minSub ? upSub / minSub : null, mejor, m100: lat > 100 && I.upOk > 5 ? I.upOk / lat * 100 : null, rKmE: I.kmEOk > 0.05 ? I.minOk / I.kmEOk : null}; }
+function registrar(){ try { const R = calcular(S);
+  PEV.agregar({id: 'cam-' + S.inicio, app: 'pev', tipo: 'cardio', modalidad: 'caminadora', nombre: S.plan ? 'Pico en la caminadora' : 'Caminadora', ini: S.inicio, fin: S.fin,
+    min: Math.round(R.act / 60), km: +R.I.km.toFixed(2), up: Math.round(R.I.up), dn: 0, kmE: +R.I.kmE.toFixed(2), fc: R.fc ? R.fc.avg : null, fcMax: R.fc ? R.fc.max : null,
+    latidos: Math.round(R.lat), techo: S.cfg.techo, sobreTecho: Math.round(S.sobre), carga: S.cfg.carga, maquina: S.maq.n,
+    muestras: {sub: R.M}, extra: {m100: R.m100 ? +R.m100.toFixed(2) : null, mmin: R.mmin ? +R.mmin.toFixed(2) : null, agarreSeg: Math.round(R.I.agarreSeg), plan: S.plan ? {pct: S.cfg.pct, up: S.plan.up, pasos: S.plan.pasos.length, hechos: Math.min(S.paso, S.plan.pasos.length)} : null}});
+} catch(e) { console.warn('registro: ' + e.message); } }
+function resumenTexto(){ const s = S, R = calcular(s), L = [], E = R.mmin ? PEV.equivPico(R.mmin, s.cfg.carga) : null;
+  L.push('Caminadora · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + '–' + hora(s.fin || ahora()) + ' · ' + s.maq.n + (s.banda ? ' · ' + s.banda : ''));
+  L.push((s.plan ? 'Pico en la caminadora (' + s.cfg.pct + ' % de cada tramo, ' + Math.min(s.paso, s.plan.pasos.length) + '/' + s.plan.pasos.length + ' tramos)' : 'Libre') + ' · chaleco ' + f1(s.cfg.carga) + ' kg · techo ' + s.cfg.techo);
+  L.push(mmss(R.act) + ' · ' + f2(R.I.km) + ' km · +' + Math.round(R.I.up) + ' m · ' + f2(R.I.kmE) + ' km-e' + (R.rKmE ? ' · ' + mmss(R.rKmE * 60) + ' min/km-e' : ''));
+  if (R.mmin) L.push('Subiendo (10 % o más): ' + f1(R.mmin) + ' m/min de media, mejor tramo ' + f1(R.mejor) + ' · en el Pico equivale a ~' + f1(E) + ' m/min [factor ' + String(PEV.mod().fMaq).replace('.', ',') + ' × altura' + (PEV.mod().cargaPico != null ? ' × peso' : '') + ']');
+  if (R.m100) L.push('Metros por cada 100 latidos: ' + f1(R.m100) + ' (súbelo semana a semana a la misma inclinación)');
+  if (R.fc) L.push('Pulso: media ' + R.fc.avg + ' · máx ' + R.fc.max + ' · sobre el techo ' + mmss(s.sobre));
+  if (s.cfg.a1) { const va = s.a1.filter(p => p[4]).map(p => p[1]); L.push('α1: ' + (va.length ? 'mediana ' + f2(H10.mediana(va)) + ' (' + va.length + ' ventanas)' : 'sin ventanas válidas')); }
+  if (R.I.agarreSeg > 0) L.push('Agarrado: ' + mmss(R.I.agarreSeg) + ' (fuera del cálculo)');
+  L.push('Para tu ritmo: ' + R.M.length + ' tramo' + (R.M.length === 1 ? '' : 's') + ' de 3 min o más al 10 % o más, sin los primeros ' + CAL + ' min.');
+  if (s.plan && s.plan.pasos.length) { const hechos = Math.min(s.paso, s.plan.pasos.length); L.push('Del plan: ' + hechos + ' tramo' + (hechos === 1 ? '' : 's') + ' completo' + (hechos === 1 ? '' : 's') + ' de ' + s.plan.pasos.length + '.'); }
+  L.push('Banda: ' + s.diag.latidos + ' latidos · desconexiones ' + s.diag.desconexiones);
+  return L.join('\n'); }
+function pintarTablaFin(){ const R = calcular(S);
+  $('#tablaFin').innerHTML = '<tr><th>Desde</th><th>min</th><th>km/h</th><th>%</th><th>m/min</th><th>FC</th></tr>' + R.I.segs.filter(g => g.dur >= 20).map(g => { const f = fcEntre(S, g.a, g.b);
+    return '<tr><td>' + mmss((g.a - S.inicio) / 1000) + (g.agarre ? ' ✋' : '') + '</td><td>' + mmss(g.dur) + '</td><td>' + f1(g.vel) + '</td><td>' + g.incl + '</td><td>' + f1(g.up / (g.dur / 60)) + '</td><td>' + (f ? f.avg : '—') + '</td></tr>'; }).join(''); }
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTablaFin(); }
+function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('#bGuardar').onclick = () => { const d = new Date(S.inicio); descargar('pico-caminadora_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json', new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type: 'application/json'}));
+  $('#tGuardar').textContent = 'Descargado: pásalo a MEGA › FORJA › PicoEnVivo.'; };
+$('#bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(resumenTexto()); $('#tGuardar').textContent = 'Resumen copiado.'; } catch(e) { $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
+$('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
+$('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; arranque(); };
+$('#bReanudar').onclick = () => { S = PEV.leer(KEY, null); if (!S) return; ultTick = 0; mostrar('pVivo'); pedirWake(); $('#bPausa').textContent = S.pausa ? 'Seguir' : 'Pausa'; pintarVivo(); };
+function arranque(){ pintarIni(); mostrar('pIni'); const s = PEV.leer(KEY, null);
+  if (s && s.app === 'pico-caminadora' && !s.fin) { $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = 'Empezó ' + fecha(s.inicio) + ' a las ' + hora(s.inicio) + '.'; }
+  else if (s && s.app === 'pico-caminadora' && s.fin) { S = s; mostrarFin(); }
+  else $('#cardReanudar').hidden = true; }
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__cam = {onHRData, tick, terminar, calcular, resumenTexto, setVel, setIncl, plan, get S(){ return S; }};
+window.__sesionActiva = () => !!(S && !S.fin);
+arranque();
+</script>
+</body>
+</html>

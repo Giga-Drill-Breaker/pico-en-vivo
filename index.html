@@ -76,12 +76,13 @@ a{color:var(--acc)}
 <main>
 <section id="pInicio">
   <div class="cab"><h1>Pico en vivo</h1><button id="bAjustes" aria-label="Ajustes" title="Ajustes">⚙</button></div>
-  <div class="meta" id="txtVer">v0.5 · funciona sin internet</div>
+  <div class="meta" id="txtVer">v0.6 · funciona sin internet</div>
 
   <h3>Entrenar</h3>
   <div class="tiles">
     <a class="tile" href="resoli.html">Trillo Resolí<small>Vueltas con GPS y meta a tu ritmo</small></a>
-    <a class="tile" href="escaleras.html">Escaleras<small>Escalera o escaladora · metrónomo</small></a>
+    <a class="tile" href="caminadora.html">Caminadora<small>Inclinación · Pico en la caminadora</small></a>
+    <a class="tile" href="escaleras.html">Escaleras<small>Escalera, escaladora o cajón</small></a>
     <button class="tile" id="bCorrer">Correr ▸<small>Trote zona 2 · tus entrenamientos</small></button>
     <a class="tile" href="trote.html?mod=bici">Bici y otros<small>Bici, elíptica, boxeo, cuerda</small></a>
     <a class="tile sec" href="rampa.html">Rampa α1<small>Busca tu umbral; fija el techo</small></a>
@@ -128,6 +129,19 @@ a{color:var(--acc)}
     <h2>Eventos</h2>
     <div id="edEventos"></div>
     <div class="row"><button id="bNuevoEv">＋ Agregar evento</button></div>
+  </div>
+  <div class="card">
+    <h2>Perfil</h2>
+    <label>Tu peso (kg) <input type="number" id="iPeso" min="40" max="160" step="0.1"></label>
+    <label>Chaleco del Pico cargado (kg) <input type="number" id="iCargaPico" min="0" max="30" step="0.1" placeholder="?"></label>
+    <label>Factor de máquina (piso liso vs trillo) <input type="number" id="iFMaq" min="1" max="1.6" step="0.01"></label>
+    <div class="meta">Con el chaleco del Pico puesto, la app pasa cada sesión al peso de ese día: entrenar más liviano te hace ver más rápido de lo que serás allá. El factor de máquina [supuesto 1,15] se corrige con tus salidas reales.</div>
+  </div>
+  <div class="card">
+    <h2>Mis máquinas</h2>
+    <div id="edMaq"></div>
+    <div class="row"><button id="bNuevaCam">＋ Caminadora</button><button id="bNuevoCaj">＋ Cajón</button></div>
+    <div class="meta">Las escaladoras se editan en Escaleras › Escaladora.</div>
   </div>
   <div class="card">
     <h2>Modelo</h2>
@@ -221,6 +235,7 @@ function pintarUltimas(){
   $('#ultimas').innerHTML = R.length ? R.map(e => {
     const d = new Date(e.ini), x = e.extra || {};
     const det = e.tipo === 'rampa' ? 'umbral ' + (x.vt1 || '—') : e.tipo === 'escaleras' ? (e.up ? '+' + e.up + ' m' : '') + (x.lpk ? ' · ' + x.lpk + ' lat/km-e' : '') :
+      e.modalidad === 'caminadora' ? e.min + ' min · +' + (e.up || 0) + ' m' + (x.m100 ? ' · ' + f1(x.m100) + ' m/100 lat' : '') + (e.carga ? ' · ' + f1(e.carga) + ' kg' : '') :
       e.tipo === 'cardio' ? (e.km ? f1(e.km) + ' km · ' : '') + e.min + ' min' + (x.ritmoRef ? ' · a ' + x.ref + ': ' + GPS.fmt(x.ritmoRef) : '') :
       (e.km ? f1(e.km) + ' km' : '') + (e.up ? ' · +' + e.up + ' m' : '') + (e.min ? ' · ' + PEV.dur(e.min) : '');
     return '<div><span>' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' · ' + escH(e.nombre || TIPO[e.tipo] || e.tipo) + '</span><span>' + escH(det) + (e.fc ? ' · FC ' + e.fc : '') + '</span></div>'; }).join('')
@@ -241,8 +256,28 @@ function pintarAjustes(){
   $('#txtZonas').textContent = 'Ahora: techo ' + Z.techo + (Z.vt1 ? ' · primer umbral ' + Z.vt1 : '') + (Z.vt2 ? ' · segundo ' + Z.vt2 : '') + ' · ' + (Z.fuente || 'manual') + '.';
   $('#iAlt').value = Math.round(M.alt * 100); $('#iCans').value = M.cans * 100; $('#iCansDesde').value = M.cansDesde; $('#iVentana').value = Math.round(M.diasVentana / 7); $('#iEsc').checked = M.pesoEsc > 0;
   const R = PEV.registro(); $('#txtRegistro').textContent = R.length + ' sesiones guardadas' + (R.length ? ', desde el ' + new Date(R[0].ini).toLocaleDateString('es-DO') : '') + '.';
-  pintarEdEventos();
+  $('#iPeso').value = M.pesoCorp; $('#iCargaPico').value = M.cargaPico == null ? '' : M.cargaPico; $('#iFMaq').value = M.fMaq;
+  pintarEdEventos(); pintarEdMaq();
 }
+/* perfil y máquinas */
+$('#iPeso').onchange = e => { const v = +e.target.value; if (v >= 40 && v <= 160) PEV.setMod({pesoCorp: Math.round(v * 10) / 10}); };
+$('#iCargaPico').onchange = e => { const s = String(e.target.value).trim(), v = +s; PEV.setMod({cargaPico: s === '' ? null : (v >= 0 && v <= 30 ? Math.round(v * 10) / 10 : PEV.mod().cargaPico)}); };
+$('#iFMaq').onchange = e => { const v = +e.target.value; if (v >= 1 && v <= 1.6) PEV.setMod({fMaq: Math.round(v * 100) / 100}); };
+const CAMPOS = {caminadora: [['n','Nombre','text'],['gym','Gimnasio','text'],['inclMax','Inclinación máxima (%)','number'],['pasoVel','Cada toque de velocidad (km/h)','number'],['pasoIncl','Cada toque de inclinación (%)','number']],
+  cajon: [['n','Nombre','text'],['cm','Alto (cm)','number']]};
+let borrarMaq = null;
+function pintarEdMaq(){ const L = PEV.maquinas().filter(m => CAMPOS[m.tipo]);
+  $('#edMaq').innerHTML = L.map(m => '<div class="panel" data-maq="' + escH(m.id) + '"><div class="meta">' + (m.tipo === 'cajon' ? 'Cajón' : 'Caminadora') + '</div>' +
+    CAMPOS[m.tipo].map(([k, lab, ty]) => '<label>' + lab + ' <input type="' + ty + '" data-k="' + k + '" value="' + escH(m[k] == null ? '' : m[k]) + '"' + (ty === 'number' ? ' step="any" min="0"' : ' maxlength="40" style="width:55%"') + '></label>').join('') +
+    '<div class="row"><button class="peligro" data-mdel="1">' + (borrarMaq === m.id ? '¿Seguro? Toca otra vez' : 'Quitar') + '</button></div></div>').join(''); }
+$('#edMaq').addEventListener('change', e => { const box = e.target.closest('[data-maq]'); if (!box) return; const L = PEV.maquinas(), m = L.find(x => x.id === box.dataset.maq), k = e.target.dataset.k; if (!m || !k) return;
+  if (e.target.type === 'number') { const v = +e.target.value; if (isFinite(v) && v > 0) m[k] = v; } else m[k] = e.target.value.trim().slice(0, 40) || m[k];
+  PEV.guardarMaquinas(m.tipo, L.filter(x => x.tipo === m.tipo)); pintarEdMaq(); });
+$('#edMaq').addEventListener('click', e => { if (!e.target.dataset.mdel) return; const id = e.target.closest('[data-maq]').dataset.maq, L = PEV.maquinas(), m = L.find(x => x.id === id);
+  if (borrarMaq !== id) { borrarMaq = id; pintarEdMaq(); setTimeout(() => { if (borrarMaq === id) { borrarMaq = null; pintarEdMaq(); } }, 4000); return; }
+  borrarMaq = null; PEV.guardarMaquinas(m.tipo, L.filter(x => x.tipo === m.tipo && x.id !== id)); pintarEdMaq(); });
+$('#bNuevaCam').onclick = () => { const L = PEV.maquinas('caminadora'); L.push({id: 'cam' + ahora().toString(36), n: 'Caminadora nueva', gym: '', inclMax: 15, pasoVel: 0.1, pasoIncl: 1}); PEV.guardarMaquinas('caminadora', L); pintarEdMaq(); };
+$('#bNuevoCaj').onclick = () => { const L = PEV.maquinas('cajon'); L.push({id: 'caj' + ahora().toString(36), n: 'Cajón nuevo', cm: 30}); PEV.guardarMaquinas('cajon', L); pintarEdMaq(); };
 $('#iVoz').onchange = e => { PEV.setGlob({voz: e.target.checked}); pintarChips(); };
 $('#iTecho').onchange = e => { const v = Math.round(+e.target.value); if (v >= 110 && v <= 185) PEV.setZonas({techo: v, fuente: 'manual', fecha: ahora()}); pintarAjustes(); };
 $('#iOffBici').onchange = e => { const v = Math.round(+e.target.value); if (v >= 0 && v <= 15) PEV.setZonas({offBici: v}); pintarAjustes(); };

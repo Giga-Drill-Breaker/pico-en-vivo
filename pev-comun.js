@@ -1,4 +1,4 @@
-/* pev-comun.js · Pico en vivo v0.5
+/* pev-comun.js · Pico en vivo v0.6
    Protección para usar la app sin señal, compartida por todas las páginas:
    1. Bloquea el gesto de «jalar hacia abajo para recargar» de Chrome.
    2. Pide confirmación antes de recargar o salir si hay una sesión en curso

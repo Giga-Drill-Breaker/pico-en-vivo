@@ -75,7 +75,7 @@ a{color:var(--acc)}
 
 <section id="pIni">
   <h1>Escaleras</h1>
-  <div class="sub">Pico en vivo · escaleras v2 · funciona sin internet · <a href="./">← Inicio</a></div>
+  <div class="sub">Pico en vivo · escaleras v3 · funciona sin internet · <a href="./">← Inicio</a></div>
 
   <div class="card" id="cardReanudar" hidden>
     <h2>Hay una sesión sin terminar</h2>
@@ -85,7 +85,7 @@ a{color:var(--acc)}
 
   <div class="card">
     <h2>Dónde</h2>
-    <div class="seg" id="segDonde"><button data-d="esc">Escalera</button><button data-d="maq">Escaladora</button></div>
+    <div class="seg" id="segDonde"><button data-d="esc">Escalera</button><button data-d="maq">Escaladora</button><button data-d="cajon">Cajón</button></div>
     <div id="bloqEsc">
       <select id="selLugar" style="width:100%;margin-top:8px"></select>
       <div class="meta" id="txtLugar" style="margin-top:6px"></div>
@@ -96,6 +96,10 @@ a{color:var(--acc)}
         <div id="listaLugares"></div>
         <div class="row"><button id="bNuevoLugar">＋ Agregar escalera</button><button class="pri" id="bListoLugares">Listo</button></div>
       </div>
+    </div>
+    <div id="bloqCajon" hidden>
+      <select id="selCajon" style="width:100%;margin-top:8px"></select>
+      <div class="meta" id="txtCajon" style="margin-top:6px">Sube con una pierna, sube la otra, baja una, baja la otra: 4 golpes del metrónomo = 1 repetición. Alterna la pierna que empieza. Baja despacio: esa es la parte que protege tus rodillas en la bajada del Pico. Los cajones se editan en el Inicio › ⚙ › Mis máquinas.</div>
     </div>
     <div id="bloqMaq" hidden>
       <select id="selMaq" style="width:100%;margin-top:8px"></select>
@@ -158,6 +162,8 @@ a{color:var(--acc)}
   <div class="card" id="cardNivel" hidden><div class="fc"><span>Nivel</span><span class="fcnum" id="dNivel">1</span></div>
     <div class="row"><button id="bNivMenos" style="flex:1">− nivel</button><button id="bNivMas" style="flex:1">+ nivel</button></div>
     <div class="meta" id="txtNivel"></div></div>
+  <div class="card" id="cardCajon" hidden><div class="fc"><span>Repeticiones (aprox.)</span><span class="fcnum" id="dReps">0</span></div>
+    <div class="meta" id="txtReps"></div></div>
   <button id="bModo" hidden>Subiendo de 1 en 1 · tocar para 2 en 2</button>
   <div class="row">
     <button id="bDeshacer">Deshacer</button>
@@ -173,8 +179,8 @@ a{color:var(--acc)}
 
 <section id="pFin" hidden>
   <h1>Resumen</h1>
-  <div class="card panel" id="cardTotal" hidden><h2>Escalones totales de la pantalla</h2>
-    <label>Escalones que marcó la máquina <input type="number" id="iTotal" min="1" max="20000" step="1"></label>
+  <div class="card panel" id="cardTotal" hidden><h2 id="tTotal">Escalones totales de la pantalla</h2>
+    <label><span id="lTotal">Escalones que marcó la máquina</span> <input type="number" id="iTotal" min="1" max="20000" step="1"></label>
     <div class="row"><button class="pri" id="bTotal">Calcular</button></div><div class="meta" id="txtTotal"></div></div>
   <pre id="resumen"></pre>
   <div style="overflow-x:auto"><table id="tabla"></table></div>
@@ -203,13 +209,11 @@ const PICO = [['Los Tablones',245],['La Cotorra',706],['La Laguna',965],['El Cru
   ['La Compartición',1848],['Valle de Lilís',2370],['Cima',2502]];
 const HUELLA_DEF = 28;                 /* cm si no la has medido */
 const PICO_DN = 2625;                  /* bajada total La Ciénaga → Cima → Tetero */
-const KEYMAQ = 'pev_esc_maquinas_v1';
 const LUGARES_DEF = [
   {id:'edif', n:'Edificio', esc:47, cm:16, huella:null, dos:true},
   {id:'jpd', n:'Escalinata Juan Pablo Duarte (plaza)', esc:101, cm:12.5, huella:null, dos:true},
   {id:'gradas', n:'Gradas del anfiteatro', esc:9, cm:41, huella:null, dos:false},
   {id:'lateral', n:'Escalera lateral', esc:16, cm:19, huella:null, dos:false}];
-const MAQ_DEF = [{id:'m1', n:'Escaladora', gym:'Gimnasio', cm:20, huella:null, niveles:20, epm:''}];
 const VOZ_DEF = [
   ['zonas', 'Cambios de zona de pulso', true],
   ['techo', 'Pulso sobre el techo', true],
@@ -245,11 +249,16 @@ cfg.voz = Object.assign({}, CFG_DEF.voz, cfg.voz || {});
 let lugares = leerJSON(KEYLUG, null);
 if (!Array.isArray(lugares) || !lugares.length) lugares = LUGARES_DEF.map(x => Object.assign({}, x));
 lugares.forEach(l => { if (l.id === 'edif' && l.n === 'Edificio (de 1 en 1)') l.n = 'Edificio'; if (l.dos == null) l.dos = (LUGARES_DEF.find(x => x.id === l.id) || {}).dos || false; if (l.huella === undefined) l.huella = null; });
-let maquinas = leerJSON(KEYMAQ, null);
-if (!Array.isArray(maquinas) || !maquinas.length) maquinas = MAQ_DEF.map(x => Object.assign({}, x));
+/* escaladoras y cajones: catálogo compartido de Pico en vivo (Inicio › ⚙ › Mis máquinas) */
+let maquinas = PEV.maquinas('escaladora');
+if (!maquinas.length) maquinas = PEV.MAQ_DEF.filter(m => m.tipo === 'escaladora').map(x => Object.assign({}, x));
+const cajones = () => PEV.maquinas('cajon');
+const cajonAct = () => cajones().find(c => c.id === cfg.cajon) || cajones()[0] || {id:'caj38', n:'Cajón de 38 cm', cm:38};
+(function(){ const q = location.search; if (/[?&]maq=/.test(q)) cfg.donde = 'maq'; else if (/[?&]cajon=/.test(q)) cfg.donde = 'cajon'; })();
+const kg = lb => Math.round(lb * 0.4536 * 10) / 10;
 const maqAct = () => maquinas.find(m => m.id === cfg.maq) || maquinas[0];
 const epmDe = m => String(m.epm || '').split(/[,;\s]+/).map(Number).filter(x => isFinite(x) && x > 0);
-function guardarMaq(){ guardarJSON(KEYMAQ, maquinas); }
+function guardarMaq(){ PEV.guardarMaquinas('escaladora', maquinas); }
 /* zonas compartidas: la última rampa fija el techo de todas las páginas */
 (function(){ const Z = PEV.zonas(); if (Z.fecha && Z.fecha !== cfg.zfecha){ cfg.techo = Z.techo; cfg.zfecha = Z.fecha; guardarJSON(KEYCFG, cfg); } })();
 const mDe = l => Math.round(l.esc * l.cm) / 100;
@@ -263,18 +272,19 @@ function guardarLugares(){ guardarJSON(KEYLUG, lugares); }
 
 function pintarIni(){
   document.querySelectorAll('#segDonde button').forEach(b => b.classList.toggle('sel', b.dataset.d === cfg.donde));
-  $('#bloqEsc').hidden = cfg.donde !== 'esc'; $('#bloqMaq').hidden = cfg.donde !== 'maq';
+  $('#bloqEsc').hidden = cfg.donde !== 'esc'; $('#bloqMaq').hidden = cfg.donde !== 'maq'; $('#bloqCajon').hidden = cfg.donde !== 'cajon';
+  const cj = cajonAct(); $('#selCajon').innerHTML = cajones().map(c => '<option value="' + escH(c.id) + '">' + escH(c.n) + ' · ' + c.cm + ' cm</option>').join(''); $('#selCajon').value = cj.id;
   const mq = maqAct(); $('#selMaq').innerHTML = maquinas.map(m => '<option value="' + escH(m.id) + '">' + escH(m.n) + (m.gym ? ' · ' + escH(m.gym) : '') + '</option>').join('');
   $('#selMaq').value = mq.id; const ep = epmDe(mq);
   $('#txtMaq').textContent = 'Escalón de ' + mq.cm + ' cm · huella ' + (mq.huella > 0 ? mq.huella + ' cm' : HUELLA_DEF + ' cm (supuesta: mídela)') + ' · ' + mq.niveles + ' niveles' + (ep.length ? ' · ' + ep.length + ' niveles con escalones/min' : ' · faltan los escalones/min por nivel');
-  $('#bEmpezar').textContent = cfg.donde === 'maq' ? 'Empezar en la escaladora' : 'Empezar (estás abajo)';
+  $('#bEmpezar').textContent = cfg.donde === 'maq' ? 'Empezar en la escaladora' : cfg.donde === 'cajon' ? 'Empezar en el cajón' : 'Empezar (estás abajo)';
   const sel = $('#selLugar');
   sel.innerHTML = lugares.map(l => '<option value="' + escH(l.id) + '">' + escH(l.n) + ' · ' + f2(mDe(l)) + ' m</option>').join('');
   if (!lugares.some(l => l.id === cfg.lugar)) cfg.lugar = lugares[0].id;
   sel.value = cfg.lugar;
   const l = lugarAct();
   $('#txtLugar').textContent = l.esc + ' escalones × ' + l.cm + ' cm = ' + f2(mDe(l)) + ' m por subida · huella ' + (l.huella > 0 ? l.huella + ' cm' : HUELLA_DEF + ' cm (supuesta: mídela)') + ' · ' + f2(kmELugar(l) + kmELugar(l, true)) + ' km-e por vuelta' + (l.dos ? ' · se puede de 2 en 2' : '') + '. Sin ascensor: la bajada cuenta.';
-  $('#bloqModo').hidden = cfg.donde !== 'esc' || !l.dos; if (!l.dos) cfg.modo = 1;
+  const dos = cfg.donde === 'maq' || (cfg.donde === 'esc' && l.dos); $('#bloqModo').hidden = !dos; if (!dos) cfg.modo = 1;
   document.querySelectorAll('#segModo button').forEach(b => b.classList.toggle('sel', +b.dataset.m === cfg.modo));
   document.querySelectorAll('#segTipo button').forEach(b => b.classList.toggle('sel', b.dataset.tipo === cfg.tipo));
   $('#txtTipo').textContent = cfg.tipo === 'fija'
@@ -283,7 +293,8 @@ function pintarIni(){
   $('#iCarga').value = cfg.carga; $('#iDur').value = cfg.dur; $('#iBpm').value = cfg.bpm; $('#iMetBaja').checked = !!cfg.metBaja;
   $('#iTecho').value = cfg.techo; $('#iPiso').value = cfg.piso; $('#iBeber').value = cfg.beber;
   const pm = picoMmin();
-  if (cfg.donde === 'maq') $('#txtRitmo').textContent = 'En la escaladora el metrónomo es opcional: el ritmo lo pone el nivel. Tu tramo más empinado del Pico pide ' + f1(pm) + ' m/min a tu ritmo sostenible.';
+  if (cfg.donde === 'cajon') { const c = cajonAct(); $('#txtRitmo').textContent = 'A ' + cfg.bpm + ' golpes/min: ' + f1(cfg.bpm / 4) + ' repeticiones/min = ' + f1(cfg.bpm / 4 * c.cm / 100) + ' m/min de subida (y lo mismo de bajada). Empieza en 40–48 golpes.'; }
+  else if (cfg.donde === 'maq') $('#txtRitmo').textContent = 'En la escaladora el metrónomo es opcional: el ritmo lo pone el nivel. Tu tramo más empinado del Pico pide ' + f1(pm) + ' m/min a tu ritmo sostenible.';
   else { const sub = l.esc * 60 / (cfg.bpm * cfg.modo);
     $('#txtRitmo').textContent = 'A ' + cfg.bpm + ' zancadas/min' + (cfg.modo === 2 ? ' de 2 en 2 (' + cfg.bpm * 2 + ' escalones/min)' : '') + ': ' + Math.round(sub) + ' s por subida = ' + f1(mDe(l) / sub * 60) + ' m/min. Tu tramo más empinado del Pico (Arrepentimiento) pide ' + f1(pm) + ' m/min a tu ritmo sostenible.'; }
   $('#listaVoz').innerHTML = VOZ_DEF.map(v => '<label class="chk"><input type="checkbox" data-voz="' + v[0] + '"' + (cfg.voz[v[0]] ? ' checked' : '') + '> ' + v[1] + '</label>').join('');
@@ -307,6 +318,7 @@ function pintarMaqs(){
     '<button data-mdel="' + i + '"' + (maquinas.length < 2 ? ' disabled' : '') + '>Quitar esta escaladora</button></div>').join('');
 }
 document.querySelectorAll('#segDonde button').forEach(b => b.onclick = () => { cfg.donde = b.dataset.d; guardarCfg(); pintarIni(); });
+$('#selCajon').onchange = e => { cfg.cajon = e.target.value; guardarCfg(); pintarIni(); };
 document.querySelectorAll('#segModo button').forEach(b => b.onclick = () => { cfg.modo = +b.dataset.m; guardarCfg(); pintarIni(); });
 $('#selMaq').onchange = e => { cfg.maq = e.target.value; guardarCfg(); pintarIni(); };
 $('#bEditMaq').onclick = () => { $('#panMaq').hidden = false; pintarMaqs(); };
@@ -377,7 +389,7 @@ function metProgramar(){
 function metEmpezar(){ const a = audio(); metN = 0; if (!a) { chip('#cMet', 'Metrónomo: sin audio', 'mal'); return; }
   metOn = true; metNext = a.currentTime + 0.1; clearInterval(metTimer); metTimer = setInterval(metProgramar, 25); metProgramar(); pintarMet(); }
 function metParar(){ metOn = false; clearInterval(metTimer); metTimer = null; pintarMet(); }
-function metDebeSonar(){ return S && !S.fin && !metPausado && !S.maq && (S.estado === 'sube' || S.cfg.metBaja); }
+function metDebeSonar(){ return S && !S.fin && !metPausado && !S.maq && (S.caj || S.estado === 'sube' || S.cfg.metBaja); }
 function metSync(reinicio){ if (metDebeSonar()) { if (!metOn || reinicio) metEmpezar(); } else metParar(); }
 function pintarMet(){ chip('#cMet', metPausado ? 'Metrónomo en pausa' : metOn ? 'Metrónomo ' + bpmAct() + '/min' : 'Metrónomo en silencio', metPausado ? 'esp' : metOn ? 'ok' : '');
   $('#dBpm').textContent = S ? S.bpm : cfg.bpm; $('#bMetPausa').textContent = metPausado ? 'Seguir metrónomo' : 'Pausar metrónomo'; if (!metOn) $('#dGolpe').textContent = '—'; }
@@ -448,11 +460,11 @@ if (navigator.getBattery) navigator.getBattery().then(b => { bat = b; const p = 
 let S = null;
 function guardarLocal(){ if (S) guardarJSON(KEY, S); }
 function nuevaSesion(){
-  const l = lugarAct(), t = ahora(), mq = cfg.donde === 'maq' ? maqAct() : null;
+  const l = lugarAct(), t = ahora(), mq = cfg.donde === 'maq' ? maqAct() : null, cj = cfg.donde === 'cajon' ? cajonAct() : null;
   return {app:'pico-escaleras', v:2, inicio:t, fin:null, estado:'sube', t0:t, bpm:cfg.bpm,
-    cfg: JSON.parse(JSON.stringify(cfg)), lugar: mq ? {n:mq.n + (mq.gym ? ' · ' + mq.gym : ''), esc:1, cm:mq.cm, m:mq.cm/100, huella:mq.huella, dos:false} : {n:l.n, esc:l.esc, cm:l.cm, m:mDe(l), huella:l.huella, dos:!!l.dos},
+    cfg: JSON.parse(JSON.stringify(cfg)), caj: cj ? {n: cj.n, cm: cj.cm} : null, lugar: cj ? {n: cj.n, esc:1, cm: cj.cm, m: cj.cm/100, huella: null, dos: false} : mq ? {n:mq.n + (mq.gym ? ' · ' + mq.gym : ''), esc:1, cm:mq.cm, m:mq.cm/100, huella:mq.huella, dos:true} : {n:l.n, esc:l.esc, cm:l.cm, m:mDe(l), huella:l.huella, dos:!!l.dos},
     maq: mq ? {n:mq.n, gym:mq.gym, cm:mq.cm, huella:mq.huella, niveles:mq.niveles, epm:epmDe(mq)} : null, nivel:1, nivelLog:[[t, 1]], totalEsc:null,
-    modo: (!mq && l.dos) ? cfg.modo : 1, modoLog:[[t, (!mq && l.dos) ? cfg.modo : 1]],
+    modo: (mq || (!cj && l.dos)) ? cfg.modo : 1, modoLog:[[t, (mq || (!cj && l.dos)) ? cfg.modo : 1]],
     marcas:[], bpmLog:[[t, cfg.bpm, 'inicio']], hr:[], rr:[], avisos:[],
     diag:{latidos:0, desconexiones:0, oculto:[], bat:[]}, est:{ultBeber:t, mitad:false, final:false, techoDesde:null, techoAviso:0, zona:null, zonaDesde:t, zonaDicha:null, zonaAviso:0, bajas:0}};
 }
@@ -505,6 +517,9 @@ function cambiarNivel(d){ if (!S || S.fin || !S.maq) return; const n = Math.max(
   S.nivel = n; S.nivelLog.push([ahora(), n]); decir('Nivel ' + n + '.'); guardarLocal(); pintarVivo(); }
 $('#bNivMenos').onclick = () => cambiarNivel(-1); $('#bNivMas').onclick = () => cambiarNivel(1);
 /* escalones estimados con los niveles y sus escalones/min (si están en el catálogo) */
+/* cajón: repeticiones por el metrónomo (4 golpes = subir, subir, bajar, bajar) */
+function repsEstimadas(s, tFin){ const fin = tFin || s.fin || ahora(); let tot = 0;
+  s.bpmLog.forEach((x, i) => { const b = i + 1 < s.bpmLog.length ? s.bpmLog[i+1][0] : fin; tot += x[1] / 4 * Math.max(0, b - x[0]) / 60000; }); return Math.round(tot); }
 function escEstimados(s, tFin){ const ep = s.maq ? s.maq.epm : []; if (!ep.length) return null; const fin = tFin || s.fin || ahora(); let tot = 0;
   s.nivelLog.forEach((x, i) => { const b = i + 1 < s.nivelLog.length ? s.nivelLog[i+1][0] : fin, v = ep[Math.min(ep.length, x[1]) - 1]; tot += v * Math.max(0, b - x[0]) / 60000; });
   return Math.round(tot); }
@@ -543,9 +558,12 @@ function pintarVivo(){
   $('#dM').textContent = Math.round(arriba * m);
   const ini = S.marcas.length ? S.marcas[S.marcas.length-1].t : S.inicio;
   $('#dFase').textContent = mmss((t - ini)/1000);
-  $('#bModo').hidden = !S.lugar.dos || !!S.maq;
+  $('#bModo').hidden = !S.lugar.dos;
   $('#bModo').textContent = S.modo === 2 ? 'Subiendo de 2 en 2 · tocar para 1 en 1' : 'Subiendo de 1 en 1 · tocar para 2 en 2';
-  $('#cardNivel').hidden = !S.maq; $('#bMarca').hidden = !!S.maq; $('#bDeshacer').hidden = !!S.maq;
+  $('#cardNivel').hidden = !S.maq; $('#cardCajon').hidden = !S.caj; $('#bMarca').hidden = !!(S.maq || S.caj); $('#bDeshacer').hidden = !!(S.maq || S.caj);
+  if (S.caj) { const r = repsEstimadas(S, t); $('#dReps').textContent = r; $('#dSub').textContent = r; $('#dM').textContent = Math.round(r * S.caj.cm / 100);
+    $('#txtReps').textContent = 'Con el metrónomo a ' + S.bpm + ' (4 golpes por repetición): +' + Math.round(r * S.caj.cm / 100) + ' m y −' + Math.round(r * S.caj.cm / 100) + ' m. Al final confirmas las que hiciste.';
+    $('#txtEquiv').textContent = equivTxt(r * S.caj.cm / 100); pintarFC(); pintarMet(); return; }
   if (S.maq) { const est = escEstimados(S, t); $('#dNivel').textContent = S.nivel;
     $('#dSub').textContent = est != null ? est : '—'; $('#dM').textContent = est != null ? Math.round(est * S.maq.cm / 100) : '—';
     $('#txtNivel').textContent = est != null ? 'Escalones y metros estimados con los niveles; al terminar anota el total de la pantalla.' : 'Al terminar anota los escalones totales de la pantalla.';
@@ -575,7 +593,7 @@ function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#' + x).hidden = x
 $('#bEmpezar').onclick = () => {
   audio(); elegirVoz();
   S = nuevaSesion(); guardarLocal(); mostrar('pVivo'); pedirWake();
-  decir(S.maq ? 'Empieza. ' + S.maq.n + ', nivel 1. Cambia el nivel aquí cuando lo cambies en la máquina.' : 'Empieza. ' + S.lugar.n + (S.modo === 2 ? ', de 2 en 2' : '') + ', metrónomo a ' + S.bpm + '.');
+  decir(S.caj ? 'Empieza. ' + S.caj.n + ', metrónomo a ' + S.bpm + '. Baja despacio.' : S.maq ? 'Empieza. ' + S.maq.n + ', nivel 1. Cambia el nivel aquí cuando lo cambies en la máquina.' : 'Empieza. ' + S.lugar.n + (S.modo === 2 ? ', de 2 en 2' : '') + ', metrónomo a ' + S.bpm + '.');
   metSync(true); pintarVivo();
 };
 $('#bReanudar').onclick = () => { S = leerJSON(KEY, null); if (!S) return; audio(); mostrar('pVivo'); pedirWake(); metSync(true); pintarVivo();
@@ -584,8 +602,8 @@ $('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
 $('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
 $('#bTermSi').onclick = () => { if (!S) return; S.fin = ahora(); metParar(); try { wl && wl.release(); } catch(e) {}
   $('#panTerminar').hidden = true; guardarLocal(); registrar(); mostrarFin(); };
-$('#bTotal').onclick = () => { const v = Math.round(+$('#iTotal').value); if (!S || !(v > 0)) { $('#txtTotal').textContent = 'Escribe el número que marcó la máquina.'; return; }
-  S.totalEsc = v; guardarLocal(); registrar(); mostrarFin(); $('#txtTotal').textContent = 'Listo: ' + v + ' escalones.'; };
+$('#bTotal').onclick = () => { const v = Math.round(+$('#iTotal').value); if (!S || !(v > 0)) { $('#txtTotal').textContent = S && S.caj ? 'Escribe cuántas repeticiones hiciste.' : 'Escribe el número que marcó la máquina.'; return; }
+  S.totalEsc = v; guardarLocal(); registrar(); mostrarFin(); $('#txtTotal').textContent = 'Listo: ' + v + (S.caj ? ' repeticiones.' : ' escalones.'); };
 
 /* ===== resumen ===== */
 function calcular(s){
@@ -614,12 +632,18 @@ function latidosEntre(s, a, b){ let lat = 0; for (let i = 1; i < s.hr.length; i+
   const dt = (Math.min(t1, b) - Math.max(t0, a)) / 1000; if (dt > 0 && t1 - t0 < 10000) lat += s.hr[i-1][1] * dt / 60; } return lat; }
 function metricasEsfuerzo(s, comp, llenas, fin){
   const l = s.lugar, hu = l.huella > 0 ? l.huella : HUELLA_DEF, X = {huellaSupuesta: !(l.huella > 0)};
+  if (s.caj) { const reps = s.totalEsc || repsEstimadas(s, fin), min = (fin - s.inicio) / 60000, up = reps * s.caj.cm / 100;
+    Object.assign(X, {reps, estimado: !s.totalEsc, up, dn: up, kmE: up / 100 + up / 180, min, mmin: up / min, clave: 'caj|' + s.caj.n + '|' + (s.bpmLog[0][1])});
+    X.rKmE = X.kmE ? min / X.kmE : null; X.bajPct = 100 * up / PICO_DN;
+    if (min > 8) { const a = s.inicio + 5 * 60000, lat = latidosEntre(s, a, fin); if (lat > 0) { X.lpk = lat / (X.kmE * (fin - a) / (fin - s.inicio)); X.lpkDesde = 'minuto 5'; } }
+    return X; }
   if (s.maq) {
     const tot = s.totalEsc || escEstimados(s, fin); if (!tot) return Object.assign(X, {sinTotal: true});
     const min = (fin - s.inicio) / 60000, up = tot * s.maq.cm / 100, hz = tot * hu / 100, kmE = hz / 1000 + up / 100;
     X.esc = tot; X.estimado = !s.totalEsc; X.up = up; X.dn = 0; X.kmE = kmE; X.min = min; X.mmin = up / min; X.rKmE = min / kmE;
     if (min > 8) { const a = s.inicio + 5 * 60000, lat = latidosEntre(s, a, fin); if (lat > 0) X.lpk = lat / (kmE * (fin - a) / (fin - s.inicio)); X.lpkDesde = 'minuto 5'; }
     X.clave = 'maq|' + s.maq.n + '|' + (s.maq.gym || '');
+    let dos = 0; (s.modoLog || []).forEach((x, i) => { const b = i + 1 < s.modoLog.length ? s.modoLog[i+1][0] : fin; if (x[1] === 2) dos += Math.max(0, b - x[0]); }); X.pct2 = 100 * dos / Math.max(1, fin - s.inicio);
     return X; }
   const kU = kmELugar(Object.assign({}, l, {huella: hu})), kD = kmELugar(Object.assign({}, l, {huella: hu}), true);
   X.kmE = comp.length * kU + llenas.length * kD; X.min = (fin - s.inicio) / 60000; X.rKmE = X.kmE ? X.min / X.kmE : null;
@@ -631,21 +655,30 @@ function metricasEsfuerzo(s, comp, llenas, fin){
   X.clave = 'esc|' + l.n + '|' + X.modo + '|' + (s.bpmLog[0][1]);
   return X;
 }
-function comparable(s, X){ if (!X.lpk || X.modo === 'mixto') return null;
+function comparable(s, X){ if (!X.lpk || X.modo === 'mixto' || X.pct2 > 0) return null;
   const R = PEV.registro().filter(e => e.tipo === 'escaleras' && e.extra && e.extra.clave === X.clave && e.extra.lpk && e.ini < s.inicio);
   return R.length ? R[R.length-1] : null; }
 function registrar(){ try { if (!S || !S.fin) return; const R = calcular(S), X = R.X; if (X.sinTotal) return;
-  const subs = S.maq ? (X.kmE ? [{kmE: X.kmE, min: X.min, fc: R.fc ? R.fc.avg : null}] : []) :
+  const subs = S.caj ? [] : S.maq ? (X.kmE ? [{kmE: X.kmE, min: X.min, fc: R.fc ? R.fc.avg : null}] : []) :
     R.V.map(v => ({kmE: S.lugar.esc * (S.lugar.huella > 0 ? S.lugar.huella : HUELLA_DEF) / 100000 + S.lugar.m / 100, min: v.sub / 60, fc: v.fcSub ? v.fcSub.avg : null}));
-  PEV.agregar({id: 'esc-' + S.inicio, app: 'pev', tipo: 'escaleras', modalidad: S.maq ? 'escaladora' : 'escalera', nombre: S.lugar.n, ini: S.inicio, fin: S.fin,
+  PEV.agregar({id: 'esc-' + S.inicio, app: 'pev', tipo: 'escaleras', modalidad: S.caj ? 'cajon' : S.maq ? 'escaladora' : 'escalera', nombre: S.lugar.n, ini: S.inicio, fin: S.fin,
     min: Math.round(X.min || R.dur / 60), km: X.kmE ? +X.kmE.toFixed(3) : null, up: Math.round(X.up || 0), dn: Math.round(X.dn || 0), kmE: X.kmE ? +X.kmE.toFixed(3) : null,
-    fc: R.fc ? R.fc.avg : null, fcMax: R.fc ? R.fc.max : null, lugar: S.lugar.n, modo: S.maq ? null : X.modo, carga: S.cfg.carga,
+    fc: R.fc ? R.fc.avg : null, fcMax: R.fc ? R.fc.max : null, lugar: S.lugar.n, modo: S.caj ? null : S.maq ? (X.pct2 > 0 ? 'mixto' : 1) : X.modo, carga: kg(S.cfg.carga), cargaLb: S.cfg.carga,
     muestras: {sub: subs}, extra: {clave: X.clave, lpk: X.lpk ? Math.round(X.lpk) : null, mmin: X.mmin || R.mmin || null, rKmE: X.rKmE, esc: X.esc || null, estimado: !!X.estimado, bpm: S.bpmLog[0][1]}});
 } catch(e) { console.warn('registro: ' + e.message); } }
 function resumenTexto(){
   const s = S, R = calcular(s), L = [], X = R.X, pm = picoMmin();
+  if (s.caj) {
+    L.push('Cajón · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + ' · ' + s.caj.n + ' (' + s.caj.cm + ' cm) · ' + s.cfg.carga + ' lb (' + f1(kg(s.cfg.carga)) + ' kg) · ' + mmss(R.dur));
+    L.push(X.reps + ' repeticiones' + (X.estimado ? ' (estimadas por el metrónomo; confirma abajo)' : '') + ' · +' + Math.round(X.up) + ' m y −' + Math.round(X.dn) + ' m · ' + f2(X.kmE) + ' km-esfuerzo');
+    L.push('Subida ' + f1(X.mmin) + ' m/min · la bajada equivale al ' + Math.round(X.bajPct) + ' % de la del día del Pico');
+    if (X.lpk) { const c = comparable(s, X); L.push('Latidos por km-e (desde el minuto 5): ' + Math.round(X.lpk) + (c ? ' · la vez anterior (' + fecha(c.ini) + '): ' + c.extra.lpk + (X.lpk < c.extra.lpk ? ' → más eficiente' : ' → menos eficiente') : '')); }
+    if (R.fc) L.push('Pulso: media ' + R.fc.avg + ' · máx ' + R.fc.max);
+    return L.join('\n');
+  }
   if (s.maq) {
-    L.push('Escaladora · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + ' · ' + s.lugar.n + ' (' + s.maq.cm + ' cm) · ' + s.cfg.carga + ' lb · ' + mmss(R.dur));
+    L.push('Escaladora · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + ' · ' + s.lugar.n + ' (' + s.maq.cm + ' cm) · ' + s.cfg.carga + ' lb (' + f1(kg(s.cfg.carga)) + ' kg) · ' + mmss(R.dur));
+    if (X.pct2 > 0) L.push('De 2 en 2: ' + Math.round(X.pct2) + ' % del tiempo');
     L.push('Niveles: ' + s.nivelLog.map(x => mmss((x[0] - s.inicio)/1000) + ' → ' + x[1]).join(' · '));
     if (X.sinTotal) L.push('Falta el total de escalones de la pantalla para calcular metros y km-esfuerzo.');
     else {
@@ -680,12 +713,14 @@ function resumenTexto(){
   return L.join('\n');
 }
 function pintarTabla(){
-  const R = calcular(S); if (S.maq) { $('#tabla').innerHTML = ''; return; }
+  const R = calcular(S); if (S.maq || S.caj) { $('#tabla').innerHTML = ''; return; }
   $('#tabla').innerHTML = '<tr><th>#</th><th>Subida</th><th>m/min</th><th>FC sub.</th><th>Bajada</th><th>Metr.</th><th>Modo</th></tr>' +
     R.V.map(v => '<tr><td>' + v.n + '</td><td>' + mmss(v.sub) + '</td><td>' + f1(v.mmin) + '</td><td>' + (v.fcSub ? v.fcSub.avg + '/' + v.fcSub.max : '—') +
       '</td><td>' + (v.baj != null ? mmss(v.baj) : '—') + '</td><td>' + (v.bpm || '') + '</td><td>' + ((S.marcas[(v.n-1)*2] || {}).modo === 2 ? '2×2' : '1×1') + '</td></tr>').join('');
 }
-function mostrarFin(){ mostrar('pFin'); $('#cardTotal').hidden = !S.maq; if (S.maq && S.totalEsc) $('#iTotal').value = S.totalEsc; $('#resumen').textContent = resumenTexto(); pintarTabla(); }
+function mostrarFin(){ mostrar('pFin'); $('#cardTotal').hidden = !(S.maq || S.caj);
+  $('#tTotal').textContent = S.caj ? 'Repeticiones que hiciste' : 'Escalones totales de la pantalla'; $('#lTotal').textContent = S.caj ? 'Subidas al cajón (repeticiones)' : 'Escalones que marcó la máquina';
+  if (S.totalEsc) $('#iTotal').value = S.totalEsc; else if (S.caj) $('#iTotal').value = repsEstimadas(S); $('#resumen').textContent = resumenTexto(); pintarTabla(); }
 function nombreArchivo(){ const d = new Date(S.inicio); return 'pico-escaleras_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json'; }
 function blob(){ return new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type:'application/json'}); }
 function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }

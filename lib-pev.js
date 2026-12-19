@@ -1,4 +1,4 @@
-/* lib-pev.js · Pico en vivo v0.5 · núcleo compartido por todas las páginas
+/* lib-pev.js · Pico en vivo v0.6 · núcleo compartido por todas las páginas
    - Ajustes globales (voz), zonas compartidas (la rampa fija el techo de todas las páginas)
    - Registro común de sesiones (lo que FORJA leerá en febrero)
    - Rutas del Pico (Tetero, Express 36 y 46 km), modelo personal y predicción por punto
@@ -6,7 +6,7 @@
    Nada aquí guarda coordenadas: de un GPX solo quedan distancias, desniveles, tiempos y pulso. */
 const PEV = (() => {
   'use strict';
-  const K = {reg:'pev_registro_v1', zonas:'pev_zonas_v1', glob:'pev_global_v1', ev:'pev_eventos_v1', mod:'pev_modelo_v1'};
+  const K = {reg:'pev_registro_v1', zonas:'pev_zonas_v1', glob:'pev_global_v1', ev:'pev_eventos_v1', mod:'pev_modelo_v1', maq:'pev_maquinas_v1'};
   const ls = (typeof localStorage !== 'undefined') ? localStorage : null;
   function leer(k, d){ try { const v = JSON.parse(ls.getItem(k) || 'null'); return v == null ? d : v; } catch(e) { return d; } }
   function escribir(k, v){ try { ls.setItem(k, JSON.stringify(v)); return true; } catch(e) { return false; } }
@@ -67,7 +67,7 @@ const PEV = (() => {
   /* ===== modelo =====
      tiempo de un tramo (min) = r × (km + D+/100 + D−/F), con ajuste por altura (>2.500 m) y cansancio (después de N horas).
      r: min por km-esfuerzo · F: factor de bajada (más alto = bajas más rápido). */
-  const MOD_DEF = {alt:0.06, cans:0.01, cansDesde:3, pesoEsc:0, diasVentana:28, vidaMedia:14, rDef:8.3, FDef:150, rCDef:7.2, FCDef:180, factorTrillo:1.15};
+  const MOD_DEF = {alt:0.06, cans:0.01, cansDesde:3, pesoEsc:0, pesoCorp:83, cargaPico:null, fMaq:1.15, diasVentana:28, vidaMedia:14, rDef:8.3, FDef:150, rCDef:7.2, FCDef:180, factorTrillo:1.15};
   const mod = () => Object.assign({}, MOD_DEF, leer(K.mod, {}));
   const setMod = p => escribir(K.mod, Object.assign(mod(), p));
   function cuantil(xs, q){ // xs: [[valor, peso]]
@@ -81,9 +81,11 @@ const PEV = (() => {
       // las escaleras y la escaladora no entran al modelo del trillo (pesoEsc = 0): su km-e sale más lento por diseño
       const w = Math.pow(0.5, (hasta - e.ini) / 864e5 / M.vidaMedia) * (e.tipo === 'escaleras' ? M.pesoEsc : 1);
       if (!(w > 0)) return;
+      // corrección: máquina (piso liso, sin piedras) y peso del chaleco llevados al día del Pico
+      const kR = (e.modalidad === 'caminadora' ? M.fMaq : 1) * kCarga(e.carga, M);
       const esTrote = e.modalidad === 'correr' && (e.tipo === 'cardio' || e.tipo === 'salida');
       if (esTrote && (e.muestras.llano || []).length) nTrotes++;
-      (e.muestras.sub || []).forEach(m => { if (!(m.kmE > 0.03 && m.min > 0)) return; const r = m.min / m.kmE; if (r < 3 || r > 30) return;
+      (e.muestras.sub || []).forEach(m => { if (!(m.kmE > 0.03 && m.min > 0)) return; const r = m.min / m.kmE * kR; if (r < 3 || r > 30) return;
         const p = w * Math.min(3, m.kmE) * (m.peso == null ? 1 : m.peso); sub.push([r, p]);
         if (m.fc == null) subS.push([r, p * 0.5]); else if (m.fc <= techo + 5) subS.push([r, p]); });
       (e.muestras.baj || []).forEach(m => { if (isFinite(m.F) && m.F >= 80 && m.F <= 400) baj.push([m.F, w * Math.min(3, (m.dn || 100) / 100) * (m.peso == null ? 1 : m.peso)]); });
@@ -95,6 +97,37 @@ const PEV = (() => {
     const carr = {r: rC != null ? Math.min(rC, sost.r) : Math.min(M.rCDef, sost.r), F: FC != null ? Math.max(FC, sost.F) : Math.max(M.FCDef, sost.F), n: sub.length, nb: baj.length, def: rC == null, defF: FC == null};
     sost.pLlano = pL; carr.pLlano = pL != null ? cuantil(llano, 0.25) : null;
     return {sost, carr, pLlano: pL, nLlano: llano.length, nTrotes, desde, hasta};
+  }
+  /* peso: entrenar con menos carga que el día del Pico te hace ver más rápido de lo que serás allá */
+  function kCarga(carga, M){ M = M || mod(); if (carga == null || M.cargaPico == null) return 1; return (M.pesoCorp + M.cargaPico) / (M.pesoCorp + carga); }
+  /* m/min en una máquina → m/min equivalentes en el Pico (terreno, altura media y peso) */
+  function equivPico(mmin, carga, M){ M = M || mod(); return mmin / (M.fMaq * (1 + M.alt)) / kCarga(carga, M); }
+  /* ===== máquinas (catálogo compartido) ===== */
+  const MAQ_DEF = [{id:'cam1', tipo:'caminadora', n:'Caminadora', gym:'Gimnasio', inclMax:20, pasoVel:0.1, pasoIncl:1},
+    {id:'m1', tipo:'escaladora', n:'Escaladora', gym:'Gimnasio', cm:19.5, huella:24.5, niveles:20, epm:'33, 43, 56, 67'},
+    {id:'caj38', tipo:'cajon', n:'Cajón de 38 cm', cm:38}, {id:'caj46', tipo:'cajon', n:'Cajón de 46 cm', cm:46}];
+  function maquinas(tipo){ let L = leer(K.maq, null);
+    if (!Array.isArray(L)) { L = MAQ_DEF.map(x => Object.assign({}, x));
+      const viejas = leer('pev_esc_maquinas_v1', null);   // las escaladoras de la v0.5 pasan solas
+      if (Array.isArray(viejas) && viejas.length) L = L.filter(m => m.tipo !== 'escaladora').concat(viejas.map(m => Object.assign({}, m, {tipo: 'escaladora'})));
+      escribir(K.maq, L); }
+    return tipo ? L.filter(m => m.tipo === tipo) : L; }
+  function guardarMaquinas(tipo, lista){ escribir(K.maq, maquinas().filter(m => m.tipo !== tipo).concat(lista.map(m => Object.assign({}, m, {tipo})))); }
+  /* ===== «Pico en la caminadora» =====
+     Cada tramo elegido: la inclinación real (tope de la máquina) y la velocidad que da tu ritmo en la montaña,
+     más rápida por el factor de máquina y corregida por el peso. pct = parte de cada tramo (por su subida). */
+  function planCaminadora(idx, pct, P, o){
+    o = o || {}; const M = o.M || mod(), seg = RUTAS.tetero.seg, inclMax = o.inclMax || 20, pv = o.pasoVel || 0.1, pi = o.pasoIncl || 1, f = M.fMaq * kCarga(o.carga, M);   // más liviano que el día del Pico → más rápido para igualar el esfuerzo
+    const rd = (x, p) => Math.round(x / p) * p, pasos = [];
+    (idx || []).slice().sort((a, b) => a - b).forEach(i => { const s = seg[i]; if (!s) return;
+      const g = (s.up - s.dn) / (s.km * 10), tM = P.r * (s.km + s.up / 100 + s.dn / P.F);
+      if (g <= 2) { if (o.bajadas === 'saltar') return; const vel = Math.max(3, Math.min(5, rd(s.km / tM * 60, pv)));
+        pasos.push({i, n: s.de + ' → ' + s.a, incl: 0, vel: +vel.toFixed(1), min: +(pct * s.km / vel * 60).toFixed(1), up: 0, g: +g.toFixed(1), bajada: true}); return; }
+      const incl = Math.max(pi, Math.min(inclMax, rd(g, pi))), vV = s.up / tM * f;                 // m/min de subida en la máquina
+      const sen = (incl / 100) / Math.sqrt(1 + (incl / 100) ** 2), vel = Math.max(1, rd(vV / sen * 60 / 1000, pv));
+      const vReal = vel * 1000 / 60 * sen, up = pct * (s.up - s.dn);
+      pasos.push({i, n: s.de + ' → ' + s.a, incl, vel: +vel.toFixed(1), min: +(up / vReal).toFixed(1), up: Math.round(up), g: +g.toFixed(1), mmin: +vReal.toFixed(1), mminPico: +(s.up / tM).toFixed(1)}); });
+    return {pasos, min: +pasos.reduce((a, p) => a + p.min, 0).toFixed(1), up: pasos.reduce((a, p) => a + p.up, 0)};
   }
   /* predicción: devuelve los puntos con minutos transcurridos (con paradas), la llegada y la salida de cada uno */
   function predecir(rutaK, P, opt){
@@ -199,7 +232,7 @@ const PEV = (() => {
       tieneEle, rSes: +rSes.toFixed(2), muestras: {sub: subs, baj: bajs, llano: llanos}};
   }
   return {K, leer, escribir, glob, setGlob, zonas, setZonas, registro, agregar, importarRegistro, PTS, RUTAS, totRuta,
-    PARADAS_PICO, EVENTOS_DEF, eventos, setEventos, MOD_DEF, mod, setMod, cuantil, estimar, predecir, revisarCortes,
+    PARADAS_PICO, EVENTOS_DEF, eventos, setEventos, MOD_DEF, mod, setMod, cuantil, estimar, predecir, revisarCortes, kCarga, equivPico, MAQ_DEF, maquinas, guardarMaquinas, planCaminadora,
     hm, reloj, dur, solDe, hav, parseTrack, analizarTrack};
 })();
 if (typeof module !== 'undefined') module.exports = PEV;
