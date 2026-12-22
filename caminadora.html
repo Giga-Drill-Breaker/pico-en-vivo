@@ -55,6 +55,10 @@ pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;ba
 .panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
 #tenue{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#333;align-items:center;justify-content:center;text-align:center;font-size:14px}
 a{color:var(--acc)}
+.vOculto{display:none!important}
+body.soloPulso .grid{grid-template-columns:1fr}
+body.soloPulso #vHr{font-size:min(38vw,240px)}
+#cardRuta .ruta{font-size:24px;font-weight:800}
 </style>
 <script src="lib-h10.js"></script>
 <script src="lib-gps.js"></script>
@@ -70,7 +74,7 @@ a{color:var(--acc)}
 <main>
 <section id="pIni">
   <h1>Caminadora</h1>
-  <div class="sub">Pico en vivo · caminadora v1 · subida con pulso bajo control · <a href="./">← Inicio</a></div>
+  <div class="sub">Pico en vivo · caminadora v2 · subida con pulso bajo control · <a href="./">← Inicio</a></div>
   <div class="card" id="cardReanudar" hidden>
     <h2>Hay una sesión sin terminar</h2>
     <div class="meta" id="txtReanudar"></div>
@@ -89,6 +93,8 @@ a{color:var(--acc)}
     <div class="meta" id="txtCarga"></div>
     <label>Techo de pulso (ppm) <input type="number" id="iTecho" min="110" max="185"></label>
     <label class="chk"><input type="checkbox" id="iA1"> α1 en vivo (H10, experimental)</label>
+    <label>Recorrido virtual del Pico desde <select id="selDesde"></select></label>
+    <label class="chk"><input type="checkbox" id="iVozPuntos"> Avisar al llegar a cada punto del Pico</label>
   </div>
   <div class="card">
     <h2>3 · Sesión</h2>
@@ -113,23 +119,29 @@ a{color:var(--acc)}
   <div id="fase">Libre</div>
   <div id="faseSub"></div>
   <div class="grid">
-    <div class="big"><small>Pulso · techo <span id="vTechoTxt">—</span></small><b id="vHr">—</b></div>
-    <div class="big"><small>Subida m/min</small><b id="vMmin">—</b><small id="vMminP">en el Pico —</small></div>
+    <div class="big" id="cardFC"><small>Pulso · techo <span id="vTechoTxt">—</span></small><b id="vHr">—</b></div>
+    <div class="big" data-v="mmin"><small>Subida m/min</small><b id="vMmin">—</b><small id="vMminP">en el Pico —</small></div>
   </div>
-  <div class="ctl"><button id="bVelMenos">−</button><div><small>Velocidad km/h</small><b id="vVel">—</b></div><button id="bVelMas">+</button></div>
-  <div class="ctl"><button id="bInclMenos">−</button><div><small>Inclinación %</small><b id="vIncl">—</b></div><button id="bInclMas">+</button></div>
-  <div class="datos">
-    <div>Tiempo<b id="vTiempo">0:00</b></div>
-    <div>Distancia km<b id="vKm">0,00</b></div>
-    <div>Subida m<b id="vUp">0</b></div>
+  <div class="card" id="cardRuta" data-v="ruta"><div class="meta" id="rutaA">Recorrido virtual</div><div class="ruta" id="rutaB">—</div><div class="meta" id="rutaC"></div></div>
+  <div class="ctl" data-v="ctl"><button id="bVelMenos">−</button><div><small>Velocidad km/h</small><b id="vVel">—</b></div><button id="bVelMas">+</button></div>
+  <div class="ctl" data-v="ctl"><button id="bInclMenos">−</button><div><small>Inclinación % <span id="vInclReal"></span></small><b id="vIncl">—</b></div><button id="bInclMas">+</button></div>
+  <div class="datos" id="fila1">
+    <div data-v="tiempo">Tiempo<b id="vTiempo">0:00</b></div>
+    <div data-v="km">Distancia km<b id="vKm">0,00</b></div>
+    <div data-v="up">Subida m<b id="vUp">0</b></div>
   </div>
-  <div class="datos">
-    <div>km-esfuerzo<b id="vKmE">0,00</b></div>
-    <div>m por 100 latidos<b id="vM100">—</b></div>
-    <div>Sobre el techo<b id="vSobre">0:00</b></div>
+  <div class="datos" id="fila2">
+    <div data-v="kme">km-esfuerzo<b id="vKmE">0,00</b></div>
+    <div data-v="m100">m por 100 latidos<b id="vM100">—</b></div>
+    <div data-v="sobre">Sobre el techo<b id="vSobre">0:00</b></div>
   </div>
   <div class="datos" id="filaA1" hidden><div>α1<b id="vA1">—</b></div><div>min/km-e<b id="vRkm">—</b></div><div>FC media<b id="vFcMed">—</b></div></div>
-  <div class="row"><button id="bAgarre">Me agarré</button><button id="bPausa">Pausa</button><button id="bTenue">Pantalla negra</button><button class="peligro" id="bTerminar">Terminar</button></div>
+  <div class="row"><button id="bAgarre">Me agarré</button><button id="bPausa">Pausa</button><button id="bVista">👁 Pantalla</button><button id="bTenue">Pantalla negra</button><button class="peligro" id="bTerminar">Terminar</button></div>
+  <div class="panel" id="panVista" hidden><b>Qué ver</b> · el pulso siempre se ve
+    <div class="opc" style="margin-top:6px"><button data-pre="pulso">Solo pulso</button><button data-pre="pico">Pico</button><button data-pre="todo">Todo</button></div>
+    <div id="listaVista" style="margin-top:6px"></div>
+    <div class="row"><button class="pri" id="bVistaListo">Listo</button></div>
+  </div>
   <div class="panel" id="panTerminar" hidden>¿Terminar la sesión?<div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">No</button></div></div>
   <div class="meta">Marca aquí cada cambio que hagas en la máquina. «Me agarré» saca ese rato del cálculo: las barras cargan parte de tu peso.</div>
 </section>
@@ -162,7 +174,7 @@ function chip(sel, txt, cls){ const el = $(sel); el.textContent = txt; el.classN
 function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0,0); }
 const KEY = 'pev_cam_sesion_v1', KEYCFG = 'pev_cam_cfg_v1';
 const CAL = 5;   // minutos de calentamiento que no cuentan para el modelo
-const CFG_DEF = {maq:null, carga:0, techo:150, a1:false, modo:'libre', vel0:3.0, incl0:15, tramos:[1,2,3,4], pct:25, saltar:true};
+const CFG_DEF = {maq:null, carga:0, techo:150, a1:false, modo:'libre', vel0:3.0, incl0:15, tramos:[1,2,3,4], pct:25, saltar:true, desde:'La Ciénaga', vozPuntos:true, vista:null};
 const cfg = Object.assign({}, CFG_DEF, PEV.leer(KEYCFG, {}));
 (function(){ const Z = PEV.zonas(); if (Z.fecha && Z.fecha !== cfg.zfecha){ cfg.techo = Z.techo; cfg.zfecha = Z.fecha; } else if (!PEV.leer(KEYCFG, null)) cfg.techo = Z.techo; })();
 function guardarCfg(){ PEV.escribir(KEYCFG, cfg); }
@@ -172,11 +184,14 @@ const TRAMOS = PEV.RUTAS.tetero.seg.slice(0, 9);
 
 /* ===== inicio ===== */
 function plan(){ const m = maqAct(), E = PEV.estimar(PEV.registro());
-  return PEV.planCaminadora(cfg.tramos, cfg.pct / 100, E.sost, {inclMax: m.inclMax, pasoVel: m.pasoVel, pasoIncl: m.pasoIncl, carga: cfg.carga, bajadas: cfg.saltar ? 'saltar' : 'plano'}); }
+  return PEV.planCaminadora(cfg.tramos, cfg.pct / 100, E.sost, {maq: m, inclMax: m.inclMax, pasoVel: m.pasoVel, pasoIncl: m.pasoIncl, carga: cfg.carga, bajadas: cfg.saltar ? 'saltar' : 'plano'}); }
+const realDe = (m, p) => PEV.inclReal(m, p);
+const calTxt = m => { const c = PEV.calInclinacion(m); return c ? 'al máximo da ' + f1(realDe(m, m.inclMax)) + ' % real' + (c.supuestoPiso ? ' (piso sin medir)' : '') : 'sin medir con nivel de burbuja'; };
 function pintarIni(){
   const L = maqs(), m = maqAct();
   $('#selMaq').innerHTML = L.map(x => '<option value="' + escH(x.id) + '">' + escH(x.n) + (x.gym ? ' · ' + escH(x.gym) : '') + '</option>').join(''); $('#selMaq').value = m.id;
-  $('#txtMaq').textContent = 'Hasta ' + m.inclMax + ' % · cada toque: ' + String(m.pasoVel).replace('.', ',') + ' km/h y ' + m.pasoIncl + ' %. Se edita en el Inicio › ⚙ › Mis máquinas.';
+  $('#txtMaq').textContent = 'Hasta ' + m.inclMax + ' % · cada toque: ' + String(m.pasoVel).replace('.', ',') + ' km/h y ' + m.pasoIncl + ' % · inclinación ' + calTxt(m) + '. Se edita en el Inicio › ⚙ › Mis máquinas.';
+  $('#selDesde').innerHTML = PEV.DESDES.map(d => '<option>' + escH(d) + '</option>').join(''); $('#selDesde').value = cfg.desde; $('#iVozPuntos').checked = cfg.vozPuntos !== false;
   $('#iCarga').value = cfg.carga; $('#iTecho').value = cfg.techo; $('#iA1').checked = cfg.a1; $('#iVel0').value = cfg.vel0; $('#iIncl0').value = cfg.incl0; $('#iPct').value = cfg.pct; $('#iSaltar').checked = cfg.saltar;
   const M = PEV.mod(); $('#txtCarga').textContent = M.cargaPico == null ? 'Pon el peso del chaleco del Pico en el Inicio › ⚙ › Perfil para que la app corrija la diferencia.' : 'Chaleco del Pico: ' + f1(M.cargaPico) + ' kg' + (cfg.carga < M.cargaPico ? ' · hoy llevas menos: la app te verá ' + Math.round((PEV.kCarga(cfg.carga) - 1) * 100) + ' % más lento en el Pico.' : '.');
   document.querySelectorAll('#oModo button').forEach(b => b.classList.toggle('sel', b.dataset.v === cfg.modo));
@@ -184,7 +199,8 @@ function pintarIni(){
   $('#listaTramos').innerHTML = TRAMOS.map((s, i) => { const g = (s.up - s.dn) / (s.km * 10);
     return '<label class="chk"><input type="checkbox" data-t="' + i + '"' + (cfg.tramos.includes(i) ? ' checked' : '') + '> ' + escH(s.de + ' → ' + s.a) + ' <span class="meta">' + f1(s.km) + ' km · +' + s.up + ' · ' + Math.round(g) + ' %</span></label>'; }).join('');
   if (cfg.modo === 'pico') { const p = plan();
-    $('#tablaPlan').innerHTML = '<tr><th>Tramo</th><th>%</th><th>km/h</th><th>min</th><th>+m</th></tr>' + p.pasos.map(x => '<tr><td>' + escH(x.n) + (x.bajada ? ' (plano)' : '') + '</td><td>' + x.incl + '</td><td>' + f1(x.vel) + '</td><td>' + mmss(x.min * 60) + '</td><td>' + x.up + '</td></tr>').join('');
+    const cal = !!PEV.calInclinacion(maqAct());
+    $('#tablaPlan').innerHTML = '<tr><th>Tramo</th><th>%</th>' + (cal ? '<th>real</th>' : '') + '<th>km/h</th><th>min</th><th>+m</th></tr>' + p.pasos.map(x => '<tr><td>' + escH(x.n) + (x.bajada ? ' (plano)' : '') + '</td><td>' + x.incl + '</td>' + (cal ? '<td>' + (x.bajada ? '0' : f1(x.real)) + '</td>' : '') + '<td>' + f1(x.vel) + '</td><td>' + mmss(x.min * 60) + '</td><td>' + x.up + '</td></tr>').join('');
     const E = PEV.estimar(PEV.registro());
     $('#txtPlan').textContent = p.pasos.length ? 'Total ' + mmss(p.min * 60) + ' · +' + p.up + ' m. Ritmo sostenible ' + mmss(E.sost.r * 60) + ' min/km-e' + (E.sost.def ? ' (supuesto)' : '') + '; factor de máquina ' + String(PEV.mod().fMaq).replace('.', ',') + '. Calienta 5 min antes a tu gusto.' : 'Elige al menos un tramo.'; }
   $('#bEmpezar').textContent = cfg.modo === 'pico' ? 'Empezar · Pico en la caminadora' : 'Empezar · libre';
@@ -195,6 +211,8 @@ $('#listaTramos').addEventListener('change', e => { const i = +e.target.dataset.
 [['#iCarga','carga',0,30],['#iTecho','techo',110,185],['#iVel0','vel0',0.5,20],['#iIncl0','incl0',0,30],['#iPct','pct',5,100]].forEach(([id, k, lo, hi]) =>
   $(id).addEventListener('change', e => { const v = +e.target.value; if (isFinite(v) && v >= lo && v <= hi) cfg[k] = k === 'techo' || k === 'incl0' ? Math.round(v) : Math.round(v * 10) / 10; guardarCfg(); pintarIni(); }));
 $('#iA1').onchange = e => { cfg.a1 = e.target.checked; guardarCfg(); };
+$('#selDesde').onchange = e => { cfg.desde = e.target.value; guardarCfg(); };
+$('#iVozPuntos').onchange = e => { cfg.vozPuntos = e.target.checked; guardarCfg(); };
 $('#iSaltar').onchange = e => { cfg.saltar = e.target.checked; guardarCfg(); pintarIni(); };
 
 /* ===== voz ===== */
@@ -257,10 +275,10 @@ function integrar(s, tFin){
   const C = s.cambios, segs = []; let km = 0, hz = 0, up = 0, upOk = 0, kmEOk = 0, minOk = 0, agarreSeg = 0;
   for (let k = 0; k < C.length; k++) {
     const a = C[k][0], b = k + 1 < C.length ? C[k+1][0] : tFin; if (b <= a) continue;
-    const dur = (activo(s, b) - activo(s, a)) / 1000, g = C[k][2] / 100, d = C[k][1] / 3.6 * dur, h = d / Math.sqrt(1 + g*g), z = h * g;
+    const dur = (activo(s, b) - activo(s, a)) / 1000, real = realDe(s.maq, C[k][2]), g = real / 100, d = C[k][1] / 3.6 * dur, h = d / Math.sqrt(1 + g*g), z = h * g;
     km += d / 1000; hz += h / 1000; up += z;
     const ag = !!C[k][3]; if (ag) agarreSeg += dur;
-    segs.push({a, b, dur, vel: C[k][1], incl: C[k][2], agarre: ag, km: d / 1000, hz: h / 1000, up: z});
+    segs.push({a, b, dur, vel: C[k][1], incl: C[k][2], real, agarre: ag, km: d / 1000, hz: h / 1000, up: z});
     if (!ag) { upOk += z; kmEOk += h / 1000 + z / 100; minOk += dur / 60; }
   }
   return {segs, km, hz, up, upOk, kmE: hz + up / 100, kmEOk, minOk, agarreSeg}; }
@@ -269,9 +287,9 @@ function latidosEntre(s, a, b){ let lat = 0; for (let i = 1; i < s.hr.length; i+
   lat += s.hr[i-1][1] * (Math.min(t1, b) - Math.max(t0, a)) / 60000; } return lat; }
 /* tramos para el modelo: inclinación ≥ 10 %, sin agarrarse, 3 min o más, después del calentamiento */
 function muestras(s, I){ const desde = s.inicio + CAL * 60000, out = [];
-  I.segs.forEach(g => { if (g.agarre || g.incl < 10) return; const a = Math.max(g.a, desde); if (g.b - a < 180000) return;
+  I.segs.forEach(g => { if (g.agarre || g.real < 10) return; const a = Math.max(g.a, desde); if (g.b - a < 180000) return;
     const fr = (g.b - a) / (g.b - g.a), dur = g.dur * fr / 60, f = fcEntre(s, a, g.b);
-    out.push({kmE: +(g.hz * fr + g.up * fr / 100).toFixed(3), min: +dur.toFixed(2), fc: f ? f.avg : null, incl: g.incl, vel: g.vel}); });
+    out.push({kmE: +(g.hz * fr + g.up * fr / 100).toFixed(3), min: +dur.toFixed(2), fc: f ? f.avg : null, incl: g.incl, real: g.real, vel: g.vel}); });
   return out; }
 function setVel(v, porPlan){ if (!S || S.fin) return; const m = S.maq; v = Math.max(0.5, Math.min(20, Math.round(v / m.pasoVel) * m.pasoVel)); v = Math.round(v * 10) / 10;
   if (v === S.vel) return; S.vel = v; S.cambios.push([ahora(), S.vel, S.incl, S.agarre]); if (!porPlan) guardarLocal(); pintarVivo(); }
@@ -311,8 +329,10 @@ function tick(){
 setInterval(tick, 1000);
 function pintarVivo(){
   if (!S) return; const t = ahora(), I = integrar(S, t), act = activo(S, t) / 1000;
-  const g = S.incl / 100, mmin = S.agarre || S.pausa ? 0 : S.vel * 1000 / 60 * g / Math.sqrt(1 + g*g);
+  const real = realDe(S.maq, S.incl), g = real / 100, mmin = S.agarre || S.pausa ? 0 : S.vel * 1000 / 60 * g / Math.sqrt(1 + g*g);
   $('#vVel').textContent = f1(S.vel); $('#vIncl').textContent = S.incl; $('#vTechoTxt').textContent = S.cfg.techo;
+  $('#vInclReal').textContent = PEV.calInclinacion(S.maq) ? '· real ' + f1(real) : '';
+  aplicarVista(); pintarRuta(t, I);
   $('#vMmin').textContent = mmin ? f1(mmin) : '—'; $('#vMminP').textContent = 'en el Pico ~' + (mmin ? f1(PEV.equivPico(mmin, S.cfg.carga)) : '—');
   $('#vTiempo').textContent = mmss(act); $('#vKm').textContent = f2(I.km); $('#vUp').textContent = Math.round(I.up); $('#vKmE').textContent = f2(I.kmE);
   const lat = latidosEntre(S, S.inicio, t); $('#vM100').textContent = lat > 100 && I.upOk > 5 ? f1(I.upOk / lat * 100) : '—';
@@ -326,6 +346,34 @@ function pintarVivo(){
   else { $('#fase').textContent = S.plan ? 'Plan completo · ' + S.plan.up + ' m del Pico' : 'Libre'; $('#faseSub').textContent = act < CAL * 60 ? 'Calentamiento: los primeros ' + CAL + ' min no cuentan para tu ritmo' : ''; }
   pintarFC();
 }
+/* ===== qué se ve en la pantalla ===== */
+const VISTA = [['mmin', 'Subida m/min'], ['ruta', 'Recorrido virtual del Pico'], ['ctl', 'Velocidad e inclinación (botones)'], ['tiempo', 'Tiempo'], ['km', 'Distancia'], ['up', 'Subida m'],
+  ['kme', 'km-esfuerzo'], ['m100', 'm por 100 latidos'], ['sobre', 'Sobre el techo']];
+const vistaAct = () => cfg.vista || {pre: 'todo', ocultos: []};
+function aplicarVista(){ const V = vistaAct(), oc = new Set(V.ocultos);
+  document.querySelectorAll('#pVivo [data-v]').forEach(el => el.classList.toggle('vOculto', oc.has(el.dataset.v)));
+  ['#fila1', '#fila2'].forEach(f => $(f).classList.toggle('vOculto', ![...document.querySelectorAll(f + ' [data-v]')].some(el => !oc.has(el.dataset.v))));
+  document.body.classList.toggle('soloPulso', V.pre === 'pulso'); }
+function pintarVista(){ const V = vistaAct(), oc = new Set(V.ocultos);
+  document.querySelectorAll('#panVista [data-pre]').forEach(b => b.classList.toggle('sel', b.dataset.pre === V.pre));
+  $('#listaVista').innerHTML = VISTA.map(v => '<label class="chk"><input type="checkbox" data-vv="' + v[0] + '"' + (oc.has(v[0]) ? '' : ' checked') + '> ' + v[1] + '</label>').join(''); }
+function setVista(V){ cfg.vista = V; guardarCfg(); pintarVista(); aplicarVista(); }
+$('#bVista').onclick = () => { $('#panVista').hidden = !$('#panVista').hidden; pintarVista(); };
+$('#bVistaListo').onclick = () => { $('#panVista').hidden = true; };
+document.querySelectorAll('#panVista [data-pre]').forEach(b => b.onclick = () => { const todos = VISTA.map(v => v[0]), pre = b.dataset.pre;
+  setVista({pre, ocultos: pre === 'pulso' ? todos : pre === 'pico' ? todos.filter(k => k !== 'ruta') : []}); });
+$('#listaVista').addEventListener('change', e => { const k = e.target.dataset.vv; if (!k) return; const oc = new Set(vistaAct().ocultos);
+  if (e.target.checked) oc.delete(k); else oc.add(k); setVista({pre: 'propia', ocultos: [...oc]}); });
+/* recorrido virtual: metros subidos sin agarrarse → punto del Pico; ritmo de los últimos 10 min */
+function pintarRuta(t, I){ const up = I.upOk, P = PEV.posVirtual(up, S.cfg.desde || 'La Ciénaga');
+  S.rutaLog = S.rutaLog || [[S.inicio, 0]]; const u = S.rutaLog[S.rutaLog.length-1]; if (t - u[0] >= 30000) S.rutaLog.push([t, Math.round(up * 10) / 10]);
+  let a = S.rutaLog.find(x => t - x[0] <= 600000) || S.rutaLog[0]; if (t - a[0] < 120000) a = [S.inicio, 0];
+  const min = activo(S, t) / 60000 - activo(S, a[0]) / 60000, v = min >= 2 ? (up - a[1]) / min : null;
+  if (S.rutaIdx == null) S.rutaIdx = P.idx;
+  if (P.idx > S.rutaIdx) { S.rutaIdx = P.idx; if (S.cfg.vozPuntos !== false) decir(P.cima ? 'Llegaste a la Cima.' : 'Llegaste a ' + P.ultimo + '. Faltan ' + Math.round(P.falta) + ' metros para ' + P.sig + '.'); }
+  $('#rutaA').textContent = 'Recorrido virtual desde ' + P.desde + (P.cima ? '' : ' · entre ' + P.ultimo + ' y ' + P.sig);
+  $('#rutaB').textContent = P.cima ? '¡Cima! +' + Math.round(up) + ' m' : 'Faltan ' + Math.round(P.falta) + ' m para ' + P.sig;
+  $('#rutaC').textContent = P.cima ? '' : (v > 0.5 ? '~' + mmss(P.falta / v * 60) + ' a este ritmo (' + f1(v) + ' m/min) · ' : '') + 'a la Cima: ' + String(Math.round(P.aCima)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' m'; }
 function empezar(){ S = nueva(); ultTick = 0; sobreDesde = null; ultSobre = 0; ultA1 = 0; mostrar('pVivo'); pedirWake(); $('#bPausa').textContent = 'Pausa';
   if (S.plan && S.plan.pasos.length) anunciarPaso(); else decir('Empieza. ' + hablarNum(S.vel) + ' kilómetros por hora, ' + S.incl + ' por ciento. Techo ' + S.cfg.techo + '.');
   guardarLocal(); pintarVivo(); }
@@ -335,7 +383,7 @@ function terminar(){ if (!S || S.fin) return; const t = ahora(); if (S.pausa) { 
 
 /* ===== resultado y registro ===== */
 function calcular(s){ const fin = s.fin || ahora(), I = integrar(s, fin), act = activo(s, fin) / 1000, lat = latidosEntre(s, s.inicio, fin), M = muestras(s, I), fc = fcEntre(s, s.inicio, fin + 1);
-  const subiendo = I.segs.filter(g => !g.agarre && g.incl >= 10 && g.dur >= 60), mejor = subiendo.length ? Math.max(...subiendo.map(g => g.up / (g.dur / 60))) : null;
+  const subiendo = I.segs.filter(g => !g.agarre && g.real >= 10 && g.dur >= 60), mejor = subiendo.length ? Math.max(...subiendo.map(g => g.up / (g.dur / 60))) : null;
   const minSub = subiendo.reduce((a, g) => a + g.dur, 0) / 60, upSub = subiendo.reduce((a, g) => a + g.up, 0);
   return {I, act, lat, M, fc, mmin: minSub ? upSub / minSub : null, mejor, m100: lat > 100 && I.upOk > 5 ? I.upOk / lat * 100 : null, rKmE: I.kmEOk > 0.05 ? I.minOk / I.kmEOk : null}; }
 function registrar(){ try { const R = calcular(S);
@@ -347,6 +395,7 @@ function registrar(){ try { const R = calcular(S);
 function resumenTexto(){ const s = S, R = calcular(s), L = [], E = R.mmin ? PEV.equivPico(R.mmin, s.cfg.carga) : null;
   L.push('Caminadora · ' + fecha(s.inicio) + ' ' + hora(s.inicio) + '–' + hora(s.fin || ahora()) + ' · ' + s.maq.n + (s.banda ? ' · ' + s.banda : ''));
   L.push((s.plan ? 'Pico en la caminadora (' + s.cfg.pct + ' % de cada tramo, ' + Math.min(s.paso, s.plan.pasos.length) + '/' + s.plan.pasos.length + ' tramos)' : 'Libre') + ' · chaleco ' + f1(s.cfg.carga) + ' kg · techo ' + s.cfg.techo);
+  if (PEV.calInclinacion(s.maq)) L.push('Inclinación real medida: la pantalla en ' + s.maq.inclMax + ' % es ' + f1(realDe(s.maq, s.maq.inclMax)) + ' % (la subida se calcula con la real)');
   L.push(mmss(R.act) + ' · ' + f2(R.I.km) + ' km · +' + Math.round(R.I.up) + ' m · ' + f2(R.I.kmE) + ' km-e' + (R.rKmE ? ' · ' + mmss(R.rKmE * 60) + ' min/km-e' : ''));
   if (R.mmin) L.push('Subiendo (10 % o más): ' + f1(R.mmin) + ' m/min de media, mejor tramo ' + f1(R.mejor) + ' · en el Pico equivale a ~' + f1(E) + ' m/min [factor ' + String(PEV.mod().fMaq).replace('.', ',') + ' × altura' + (PEV.mod().cargaPico != null ? ' × peso' : '') + ']');
   if (R.m100) L.push('Metros por cada 100 latidos: ' + f1(R.m100) + ' (súbelo semana a semana a la misma inclinación)');
@@ -359,7 +408,7 @@ function resumenTexto(){ const s = S, R = calcular(s), L = [], E = R.mmin ? PEV.
   return L.join('\n'); }
 function pintarTablaFin(){ const R = calcular(S);
   $('#tablaFin').innerHTML = '<tr><th>Desde</th><th>min</th><th>km/h</th><th>%</th><th>m/min</th><th>FC</th></tr>' + R.I.segs.filter(g => g.dur >= 20).map(g => { const f = fcEntre(S, g.a, g.b);
-    return '<tr><td>' + mmss((g.a - S.inicio) / 1000) + (g.agarre ? ' ✋' : '') + '</td><td>' + mmss(g.dur) + '</td><td>' + f1(g.vel) + '</td><td>' + g.incl + '</td><td>' + f1(g.up / (g.dur / 60)) + '</td><td>' + (f ? f.avg : '—') + '</td></tr>'; }).join(''); }
+    return '<tr><td>' + mmss((g.a - S.inicio) / 1000) + (g.agarre ? ' ✋' : '') + '</td><td>' + mmss(g.dur) + '</td><td>' + f1(g.vel) + '</td><td>' + g.incl + (g.real !== g.incl ? ' (' + f1(g.real) + ')' : '') + '</td><td>' + f1(g.up / (g.dur / 60)) + '</td><td>' + (f ? f.avg : '—') + '</td></tr>'; }).join(''); }
 function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); pintarTablaFin(); }
 function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 $('#bGuardar').onclick = () => { const d = new Date(S.inicio); descargar('pico-caminadora_' + fecha(S.inicio) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json', new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type: 'application/json'}));
@@ -374,7 +423,7 @@ function arranque(){ pintarIni(); mostrar('pIni'); const s = PEV.leer(KEY, null)
   else if (s && s.app === 'pico-caminadora' && s.fin) { S = s; mostrarFin(); }
   else $('#cardReanudar').hidden = true; }
 if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__cam = {onHRData, tick, terminar, calcular, resumenTexto, setVel, setIncl, plan, get S(){ return S; }};
+window.__cam = {aplicarVista, onHRData, tick, terminar, calcular, resumenTexto, setVel, setIncl, plan, get S(){ return S; }};
 window.__sesionActiva = () => !!(S && !S.fin);
 arranque();
 </script>

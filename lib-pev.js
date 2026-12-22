@@ -1,4 +1,4 @@
-/* lib-pev.js · Pico en vivo v0.6 · núcleo compartido por todas las páginas
+/* lib-pev.js · Pico en vivo v0.7 · núcleo compartido por todas las páginas
    - Ajustes globales (voz), zonas compartidas (la rampa fija el techo de todas las páginas)
    - Registro común de sesiones (lo que FORJA leerá en febrero)
    - Rutas del Pico (Tetero, Express 36 y 46 km), modelo personal y predicción por punto
@@ -112,6 +112,14 @@ const PEV = (() => {
       if (Array.isArray(viejas) && viejas.length) L = L.filter(m => m.tipo !== 'escaladora').concat(viejas.map(m => Object.assign({}, m, {tipo: 'escaladora'})));
       escribir(K.maq, L); }
     return tipo ? L.filter(m => m.tipo === tipo) : L; }
+  /* inclinación real de una caminadora, medida con un nivel de burbuja (grados):
+     gPiso = el piso junto a la máquina (vacío: se supone igual a la banda en 0 %), g0 = la banda en 0 %, gMax = la banda al máximo.
+     Entre 0 y el máximo el ángulo cambia en línea recta. Sin medición: la pantalla dice la verdad. */
+  const esNum = x => typeof x === 'number' && isFinite(x);
+  function calInclinacion(m){ if (!m || !esNum(m.g0) || !esNum(m.gMax) || !(m.inclMax > 0) || !(m.gMax > m.g0)) return null;
+    const piso = esNum(m.gPiso), gP = piso ? m.gPiso : m.g0; return {a0: m.g0 - gP, aM: m.gMax - gP, supuestoPiso: !piso}; }
+  function inclReal(m, pantalla){ const c = calInclinacion(m); if (!c) return pantalla;
+    const a = c.a0 + (c.aM - c.a0) * Math.max(0, pantalla) / m.inclMax; return Math.round(Math.tan(a * Math.PI / 180) * 1000) / 10; }
   function guardarMaquinas(tipo, lista){ escribir(K.maq, maquinas().filter(m => m.tipo !== tipo).concat(lista.map(m => Object.assign({}, m, {tipo})))); }
   /* ===== «Pico en la caminadora» =====
      Cada tramo elegido: la inclinación real (tope de la máquina) y la velocidad que da tu ritmo en la montaña,
@@ -123,12 +131,24 @@ const PEV = (() => {
       const g = (s.up - s.dn) / (s.km * 10), tM = P.r * (s.km + s.up / 100 + s.dn / P.F);
       if (g <= 2) { if (o.bajadas === 'saltar') return; const vel = Math.max(3, Math.min(5, rd(s.km / tM * 60, pv)));
         pasos.push({i, n: s.de + ' → ' + s.a, incl: 0, vel: +vel.toFixed(1), min: +(pct * s.km / vel * 60).toFixed(1), up: 0, g: +g.toFixed(1), bajada: true}); return; }
-      const incl = Math.max(pi, Math.min(inclMax, rd(g, pi))), vV = s.up / tM * f;                 // m/min de subida en la máquina
-      const sen = (incl / 100) / Math.sqrt(1 + (incl / 100) ** 2), vel = Math.max(1, rd(vV / sen * 60 / 1000, pv));
+      // la inclinación de pantalla cuya pendiente real se acerca más a la del tramo (con la máquina calibrada no son iguales)
+      let incl = pi, mejor = 1e9; for (let p = pi; p <= inclMax + 1e-9; p += pi) { const d = Math.abs(inclReal(o.maq, p) - g); if (d < mejor - 1e-9) { mejor = d; incl = Math.round(p * 10) / 10; } }
+      const real = inclReal(o.maq, incl), vV = s.up / tM * f;                 // m/min de subida en la máquina
+      const sen = (real / 100) / Math.sqrt(1 + (real / 100) ** 2), vel = Math.max(1, rd(vV / sen * 60 / 1000, pv));
       const vReal = vel * 1000 / 60 * sen, up = pct * (s.up - s.dn);
-      pasos.push({i, n: s.de + ' → ' + s.a, incl, vel: +vel.toFixed(1), min: +(up / vReal).toFixed(1), up: Math.round(up), g: +g.toFixed(1), mmin: +vReal.toFixed(1), mminPico: +(s.up / tM).toFixed(1)}); });
+      pasos.push({i, n: s.de + ' → ' + s.a, incl, real, vel: +vel.toFixed(1), min: +(up / vReal).toFixed(1), up: Math.round(up), g: +g.toFixed(1), mmin: +vReal.toFixed(1), mminPico: +(s.up / tM).toFixed(1)}); });
     return {pasos, min: +pasos.reduce((a, p) => a + p.min, 0).toFixed(1), up: pasos.reduce((a, p) => a + p.up, 0)};
   }
+  /* recorrido virtual: con los metros que subes, dónde estarías en la subida del Pico (D+ acumulado hasta la Cima) */
+  const SUBIDA = PTS.slice(0, 10).map(p => [p[0], p[2]]);
+  const DESDES = ['La Ciénaga', 'Los Tablones', 'La Compartición'];
+  function posVirtual(up, desde){
+    const i0 = Math.max(0, SUBIDA.findIndex(p => p[0] === desde)), base = SUBIDA[i0][1], tot = base + Math.max(0, up || 0);
+    let k = SUBIDA.findIndex((p, j) => j > i0 && p[1] > tot);
+    if (k === -1) return {desde: SUBIDA[i0][0], up, tot, cima: true, ultimo: 'Cima', idx: SUBIDA.length - 1, falta: 0, pasados: SUBIDA.length - 1 - i0};
+    const prev = SUBIDA[k-1], sig = SUBIDA[k];
+    return {desde: SUBIDA[i0][0], up, tot, cima: false, ultimo: prev[0], sig: sig[0], idx: k - 1, falta: sig[1] - tot, pct: (tot - prev[1]) / (sig[1] - prev[1]),
+      aCima: SUBIDA[SUBIDA.length-1][1] - tot, pasados: k - 1 - i0}; }
   /* predicción: devuelve los puntos con minutos transcurridos (con paradas), la llegada y la salida de cada uno */
   function predecir(rutaK, P, opt){
     opt = opt || {}; const M = opt.M || mod(), ruta = RUTAS[rutaK], par = opt.paradas === 'pico' ? PARADAS_PICO : opt.paradas === 'carrera' ? null : (opt.paradas || null);
@@ -146,6 +166,20 @@ const PEV = (() => {
     });
     return {pts, total: pts[pts.length-1].llega, mov};
   }
+  /* Día de evento: con las llegadas reales, el pronóstico de lo que falta.
+     llegadas: {nombre de punto: min desde la salida}. Lo que falta se escala por cómo vas (real ÷ plan en lo hecho),
+     dando más peso a lo último y sin pasar de ±40 %. Devuelve los puntos con plan, real y nuevo estimado. */
+  function replan(pred, llegadas){
+    const pts = pred.pts.map(x => Object.assign({}, x, {real: llegadas[x.p] != null ? llegadas[x.p] : null}));
+    let ult = 0; pts.forEach((x, i) => { if (x.real != null) ult = i; });
+    let num = 0, den = 0, prevR = 0, prevP = 0;
+    pts.forEach((x, i) => { if (i === 0 || x.real == null) return; const w = 1 + i / pts.length; num += w * (x.real - prevR); den += w * (x.llega - prevP); prevR = x.real; prevP = x.llega; });
+    const k = den > 0 ? Math.max(0.6, Math.min(1.4, num / den)) : 1;
+    const base = pts[ult], tBase = base.real != null ? base.real : base.llega;
+    pts.forEach((x, i) => { if (i <= ult) { x.est = x.real != null ? x.real : x.llega; return; }
+      x.est = tBase + (base.sale - base.llega) + (x.llega - base.sale) * k; x.estSale = x.est + (x.sale - x.llega); });
+    return {pts, k, ult, total: pts[pts.length-1].est}; }
+  const minDesdeSalida = (t, salidaMs) => (t - salidaMs) / 60000;
   /* cortes: devuelve [{p, tipo, v, ok, margen (min)}] */
   function revisarCortes(ev, pred){ const sal = hm(ev.salida);
     return (ev.cortes || []).map(c => { const x = pred.pts.find(q => q.p === c.p); if (!x) return Object.assign({}, c, {ok:null});
@@ -233,6 +267,7 @@ const PEV = (() => {
   }
   return {K, leer, escribir, glob, setGlob, zonas, setZonas, registro, agregar, importarRegistro, PTS, RUTAS, totRuta,
     PARADAS_PICO, EVENTOS_DEF, eventos, setEventos, MOD_DEF, mod, setMod, cuantil, estimar, predecir, revisarCortes, kCarga, equivPico, MAQ_DEF, maquinas, guardarMaquinas, planCaminadora,
+    calInclinacion, inclReal, SUBIDA, DESDES, posVirtual, replan, minDesdeSalida,
     hm, reloj, dur, solDe, hav, parseTrack, analizarTrack};
 })();
 if (typeof module !== 'undefined') module.exports = PEV;

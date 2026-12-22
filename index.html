@@ -76,7 +76,7 @@ a{color:var(--acc)}
 <main>
 <section id="pInicio">
   <div class="cab"><h1>Pico en vivo</h1><button id="bAjustes" aria-label="Ajustes" title="Ajustes">⚙</button></div>
-  <div class="meta" id="txtVer">v0.6 · funciona sin internet</div>
+  <div class="meta" id="txtVer">v0.7 · funciona sin internet</div>
 
   <h3>Entrenar</h3>
   <div class="tiles">
@@ -87,6 +87,7 @@ a{color:var(--acc)}
     <a class="tile" href="trote.html?mod=bici">Bici y otros<small>Bici, elíptica, boxeo, cuerda</small></a>
     <a class="tile sec" href="rampa.html">Rampa α1<small>Busca tu umbral; fija el techo</small></a>
     <a class="tile sec" href="salida.html">Salida externa<small>GPX o TCX de Garmin, o a mano</small></a>
+    <a class="tile" href="evento.html">Día de evento<small>«Llegué a…» · plan, cortes y luz</small></a>
   </div>
   <div class="menu" id="menuCorrer" hidden>
     <a href="trote.html?mod=correr">Trote zona 2 <span class="meta">· pulso fijo, ritmo y eficiencia</span></a>
@@ -263,15 +264,19 @@ function pintarAjustes(){
 $('#iPeso').onchange = e => { const v = +e.target.value; if (v >= 40 && v <= 160) PEV.setMod({pesoCorp: Math.round(v * 10) / 10}); };
 $('#iCargaPico').onchange = e => { const s = String(e.target.value).trim(), v = +s; PEV.setMod({cargaPico: s === '' ? null : (v >= 0 && v <= 30 ? Math.round(v * 10) / 10 : PEV.mod().cargaPico)}); };
 $('#iFMaq').onchange = e => { const v = +e.target.value; if (v >= 1 && v <= 1.6) PEV.setMod({fMaq: Math.round(v * 100) / 100}); };
-const CAMPOS = {caminadora: [['n','Nombre','text'],['gym','Gimnasio','text'],['inclMax','Inclinación máxima (%)','number'],['pasoVel','Cada toque de velocidad (km/h)','number'],['pasoIncl','Cada toque de inclinación (%)','number']],
+const CAMPOS = {caminadora: [['n','Nombre','text'],['gym','Gimnasio','text'],['inclMax','Inclinación máxima de la pantalla (%)','number'],['pasoVel','Cada toque de velocidad (km/h)','number'],['pasoIncl','Cada toque de inclinación (%)','number'],
+    ['gPiso','Nivel de burbuja: piso al lado (°)','number'],['g0','Nivel de burbuja: banda en 0 % (°)','number'],['gMax','Nivel de burbuja: banda al máximo (°)','number']],
   cajon: [['n','Nombre','text'],['cm','Alto (cm)','number']]};
 let borrarMaq = null;
 function pintarEdMaq(){ const L = PEV.maquinas().filter(m => CAMPOS[m.tipo]);
   $('#edMaq').innerHTML = L.map(m => '<div class="panel" data-maq="' + escH(m.id) + '"><div class="meta">' + (m.tipo === 'cajon' ? 'Cajón' : 'Caminadora') + '</div>' +
-    CAMPOS[m.tipo].map(([k, lab, ty]) => '<label>' + lab + ' <input type="' + ty + '" data-k="' + k + '" value="' + escH(m[k] == null ? '' : m[k]) + '"' + (ty === 'number' ? ' step="any" min="0"' : ' maxlength="40" style="width:55%"') + '></label>').join('') +
+    CAMPOS[m.tipo].map(([k, lab, ty]) => '<label>' + lab + ' <input type="' + ty + '" data-k="' + k + '" value="' + escH(m[k] == null ? '' : m[k]) + '"' + (ty === 'number' ? ' step="any"' + (/^g/.test(k) ? ' placeholder="?"' : ' min="0"') : ' maxlength="40" style="width:55%"') + '></label>').join('') +
+    (m.tipo === 'caminadora' ? '<div class="meta">' + (PEV.calInclinacion(m) ? 'Inclinación real al máximo: <b>' + f1(PEV.inclReal(m, m.inclMax)) + ' %</b>' + (PEV.calInclinacion(m).supuestoPiso ? ' (sin el piso se supone que la banda está plana en 0 %)' : '') + '. La app calcula la subida con la real.' : 'Pon el teléfono sobre la banda, a lo largo, con una app de nivel: anota los grados en 0 % y al máximo, y los del piso al lado. Sin esto, la app cree lo que dice la pantalla.') + '</div>' : '') +
     '<div class="row"><button class="peligro" data-mdel="1">' + (borrarMaq === m.id ? '¿Seguro? Toca otra vez' : 'Quitar') + '</button></div></div>').join(''); }
 $('#edMaq').addEventListener('change', e => { const box = e.target.closest('[data-maq]'); if (!box) return; const L = PEV.maquinas(), m = L.find(x => x.id === box.dataset.maq), k = e.target.dataset.k; if (!m || !k) return;
-  if (e.target.type === 'number') { const v = +e.target.value; if (isFinite(v) && v > 0) m[k] = v; } else m[k] = e.target.value.trim().slice(0, 40) || m[k];
+  if (e.target.type === 'number') { const s = String(e.target.value).trim(), v = +s;
+    if (/^g/.test(k)) m[k] = s === '' ? null : (isFinite(v) && Math.abs(v) <= 45 ? v : m[k]);       // grados: pueden ser 0 o negativos
+    else if (isFinite(v) && v > 0) m[k] = v; } else m[k] = e.target.value.trim().slice(0, 40) || m[k];
   PEV.guardarMaquinas(m.tipo, L.filter(x => x.tipo === m.tipo)); pintarEdMaq(); });
 $('#edMaq').addEventListener('click', e => { if (!e.target.dataset.mdel) return; const id = e.target.closest('[data-maq]').dataset.maq, L = PEV.maquinas(), m = L.find(x => x.id === id);
   if (borrarMaq !== id) { borrarMaq = id; pintarEdMaq(); setTimeout(() => { if (borrarMaq === id) { borrarMaq = null; pintarEdMaq(); } }, 4000); return; }

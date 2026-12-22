@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Pico en vivo · Día de evento</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{--bg:#000;--card:#111318;--line:#262a33;--txt:#ececf1;--mut:#9a9caa;--ok:#3ecf8e;--mal:#ff6b6b;--esp:#f5c04a;--acc:#5aa9ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:8px 10px 70px}
+h1{font-size:21px;margin:6px 0 2px}
+h2{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.meta{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button{background:#1d212a;color:var(--txt);border:1px solid #343a47;border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#061224;font-weight:700}
+button.peligro{border-color:#7a2d2d;color:#ffb3b3}
+button.sel{outline:2px solid var(--acc)}
+.grande{display:block;width:100%;font-size:20px;padding:16px;margin:10px 0}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:40px;padding:6px;font-size:14px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+input,select{background:#0b0c10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px}
+select{max-width:65%}
+#chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#000;border-bottom:1px solid #15171c}
+.chip{font-size:12px;padding:3px 8px;border-radius:20px;border:1px solid #333;color:var(--mut)}
+.chip.ok{border-color:#1f6b4a;color:var(--ok)}.chip.esp{border-color:#6b5520;color:var(--esp)}.chip.mal{border-color:#6b2a2a;color:var(--mal)}
+#bLlegue{display:block;width:100%;min-height:30vh;font-size:28px;font-weight:800;border-radius:16px;margin:10px 0;border:0;background:#1f4f8f;color:#fff}
+#bLlegue small{display:block;font-size:15px;font-weight:500;margin-top:6px;opacity:.85}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.num{background:#0b0c10;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.num small{display:block;color:var(--mut);font-size:12px}
+.num b{display:block;font-size:26px;line-height:1.15}
+.num i{font-style:normal;font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:4px 3px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left;white-space:normal}
+tr.hecho td{color:var(--mut)} tr.prox td{font-weight:700;color:#fff}
+.ok{color:var(--ok)}.mal{color:var(--mal)}.esp{color:var(--esp)}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:8px}
+.panel{background:#0b0c10;border:1px solid var(--acc);border-radius:10px;padding:10px;margin:8px 0}
+#toast{position:fixed;left:10px;right:10px;bottom:14px;background:#1d212a;border:1px solid #343a47;border-radius:10px;padding:10px;display:none;z-index:9;text-align:center}
+#tenue{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#333;align-items:center;justify-content:center;text-align:center;font-size:14px}
+a{color:var(--acc)}
+</style>
+<script src="lib-gps.js"></script>
+<script src="lib-pev.js"></script>
+<script src="pev-comun.js"></script>
+</head>
+<body>
+<header id="chips">
+  <span class="chip" id="cPant">Pantalla —</span>
+  <span class="chip" id="cBat">Batería —</span>
+  <span class="chip" id="cVoz">Voz —</span>
+</header>
+<main>
+<section id="pIni">
+  <h1>Día de evento</h1>
+  <div class="sub">Pico en vivo · toca «Llegué» en cada punto · funciona sin internet · <a href="./">← Inicio</a></div>
+  <div class="card" id="cardReanudar" hidden>
+    <h2>Hay un día de evento sin terminar</h2>
+    <div class="meta" id="txtReanudar"></div>
+    <div class="row"><button class="pri" id="bReanudar">Seguir</button></div>
+  </div>
+  <div class="card">
+    <h2>Evento</h2>
+    <label>Cuál <select id="selEv"></select></label>
+    <div class="meta" id="txtEv"></div>
+    <div class="seg" id="segPlan" style="margin-top:8px"><button data-p="sost">Ritmo sostenible</button><button data-p="carr">Ritmo de carrera</button></div>
+    <div class="meta" id="txtPlan" style="margin-top:6px"></div>
+  </div>
+  <div class="card">
+    <h2>Plan</h2>
+    <div style="overflow-x:auto"><table id="tablaPlan"></table></div>
+    <div class="meta" id="txtLuz" style="margin-top:6px"></div>
+  </div>
+  <button class="pri grande" id="bSalgo">Salgo ahora</button>
+  <label>…o salí a las <input type="time" id="iSali"></label>
+  <div class="row"><button id="bSali">Empezar con esa hora</button></div>
+  <div class="meta">El plan se mueve con tu hora de salida real. Lo que falta se recalcula con cómo vas.</div>
+  <div class="row" id="filaSim" hidden><span class="meta">Modo práctica: el reloj avanza con los botones.</span></div>
+</section>
+
+<section id="pVivo" hidden>
+  <div class="card">
+    <div class="meta" id="vEv"></div>
+    <div class="dos" style="margin-top:6px">
+      <div class="num"><small>Próximo punto</small><b id="vProx">—</b><i id="vProxT"></i></div>
+      <div class="num"><small>Vas</small><b id="vVas">—</b><i id="vVasT"></i></div>
+    </div>
+  </div>
+  <button id="bLlegue">Llegué<small id="txtLlegue"></small></button>
+  <div class="row"><button id="bDeshacer">Deshacer</button><button id="bSaltar">Me pasé este punto</button><button id="bTenue">Pantalla negra</button><button class="peligro" id="bTerminar">Terminar</button></div>
+  <div class="row" id="simBtns" hidden><button data-sim="10">+10 min</button><button data-sim="30">+30 min</button><button data-sim="60">+1 h</button></div>
+  <div class="panel" id="panTerminar" hidden>¿Terminar el día de evento?<div class="row"><button class="peligro" id="bTermSi">Sí, terminar</button><button id="bTermNo">Seguir</button></div></div>
+  <div class="card">
+    <div class="dos">
+      <div class="num"><small>Llegada estimada</small><b id="vFin">—</b><i id="vFinT"></i></div>
+      <div class="num"><small>Luz</small><b id="vLuz">—</b><i id="vLuzT"></i></div>
+    </div>
+    <div id="vCortes" style="margin-top:6px"></div>
+  </div>
+  <div class="card">
+    <h2>Puntos</h2>
+    <div style="overflow-x:auto"><table id="tablaVivo"></table></div>
+    <div class="meta">Plan = hora según tu ritmo de la app, desde tu salida real. Estimado = lo que falta, corregido con cómo vas.</div>
+  </div>
+</section>
+
+<section id="pFin" hidden>
+  <h1>Resumen del día</h1>
+  <pre id="resumen"></pre>
+  <div class="row"><button class="pri" id="bGuardar">Guardar archivo</button><button id="bCopiar">Copiar resumen</button></div>
+  <div class="meta" id="tGuardar"></div>
+  <div class="row"><button id="bNueva">Nuevo día de evento</button></div>
+  <div class="panel" id="panNueva" hidden>Esto borra del teléfono este día. ¿Ya guardaste el archivo o copiaste el resumen?
+    <div class="row"><button class="peligro" id="bNuevaSi">Sí</button><button id="bNuevaNo">No</button></div></div>
+</section>
+</main>
+<div id="tenue">Pantalla negra · toca dos veces para volver</div>
+<div id="toast"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const SIM = /[?&]sim=1/.test(location.search);
+let simOff = 0;
+const ahora = () => (window.__reloj ? window.__reloj() : Date.now()) + simOff;
+const pad = n => String(n).padStart(2, '0');
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'pev_evento_sesion_v1', KEYCFG = 'pev_evento_cfg_v1';
+const cfg = Object.assign({ev: 'pico2027', plan: 'sost'}, PEV.leer(KEYCFG, {}));
+let toastT = null;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 5000); }
+function chip(sel, txt, cls){ const el = $(sel); el.textContent = txt; el.className = 'chip ' + (cls || ''); }
+function mostrar(id){ ['pIni','pVivo','pFin'].forEach(x => $('#'+x).hidden = x !== id); window.scrollTo(0, 0); }
+const minDia = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+const isoDe = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const miles = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const ritmoTxt = r => { let m = Math.floor(r), s = Math.round((r - m) * 60); if (s === 60) { m++; s = 0; } return m + ':' + pad(s); };
+const dif = m => (m >= 0 ? '+' : '−') + PEV.dur(Math.abs(m));
+const hablarDif = m => { m = Math.round(m); if (Math.abs(m) < 2) return 'justo en el plan'; return Math.abs(m) + ' minutos ' + (m > 0 ? 'tarde' : 'adelantado'); };
+const durHablada = min => { min = Math.round(min); const h = Math.floor(min / 60), m = min % 60;
+  return [h ? h + (h === 1 ? ' hora' : ' horas') : '', m || !h ? m + (m === 1 ? ' minuto' : ' minutos') : ''].filter(Boolean).join(' y '); };
+const horaHablada = min => PEV.reloj(min).replace(' a.m.', ' de la mañana').replace(' p.m.', ' de la tarde');
+
+/* ===== voz ===== */
+let voz = null;
+function elegirVoz(){ if (!window.speechSynthesis) return; const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  voz = vs.find(v => /es-(DO|US|MX|419)/i.test(v.lang) && v.localService) || vs.find(v => v.localService) || vs[0] || null; }
+if (window.speechSynthesis) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function decir(texto){ toast(texto); if (window.__dichos) window.__dichos.push(texto);
+  if (!PEV.glob().voz || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(texto); if (voz) { u.voice = voz; u.lang = voz.lang; } else u.lang = 'es-US'; speechSynthesis.speak(u); } catch(e) {} }
+chip('#cVoz', PEV.glob().voz ? 'Voz encendida' : 'Voz apagada', PEV.glob().voz ? 'ok' : 'esp');
+
+/* ===== plan ===== */
+const evAct = () => PEV.eventos().find(e => e.id === cfg.ev) || PEV.eventos()[0];
+function ritmo(planK){ const E = PEV.estimar(PEV.registro()); return E[planK]; }
+function prediccion(ev, P){ return PEV.predecir(ev.ruta, P, {paradas: ev.paradas || 'carrera', correr: ev.ruta !== 'tetero' && !!P.pLlano}); }
+function pintarIni(){
+  const evs = PEV.eventos(), ev = evAct();
+  $('#selEv').innerHTML = evs.map(e => '<option value="' + escH(e.id) + '">' + escH(e.n) + '</option>').join(''); $('#selEv').value = ev.id;
+  const tot = PEV.totRuta(ev.ruta);
+  $('#txtEv').textContent = PEV.RUTAS[ev.ruta].n + ' · ' + tot.km.toFixed(1).replace('.', ',') + ' km · +' + miles(tot.up) + ' / −' + miles(tot.dn) + ' m · ' + (ev.fecha || 'sin fecha') + ' · salida prevista ' + (ev.salida || '—');
+  document.querySelectorAll('#segPlan button').forEach(b => b.classList.toggle('sel', b.dataset.p === cfg.plan));
+  const P = ritmo(cfg.plan), pr = prediccion(ev, P), sal = PEV.hm(ev.salida) || 360;
+  $('#txtPlan').textContent = 'Ritmo ' + ritmoTxt(P.r) + ' min/km-e' + (P.def ? ' (supuesto)' : '') + ' · factor de bajada ' + Math.round(P.F) + '. Sale de tus sesiones de las últimas semanas.';
+  const clave = new Set(PEV.RUTAS[ev.ruta].clave || []);
+  $('#tablaPlan').innerHTML = '<tr><th>Punto</th><th>km</th><th>Llegas</th><th>Hora</th></tr>' + pr.pts.map(x => '<tr' + (clave.has(x.p) ? ' class="prox"' : '') + '><td>' + escH(x.p) + '</td><td>' + x.km.toFixed(1).replace('.', ',') + '</td><td>' + PEV.dur(x.llega) + '</td><td>' + PEV.reloj(sal + x.llega) + '</td></tr>').join('');
+  const sol = PEV.solDe(ev.fecha || isoDe(ahora())), luz = sol.atardece - (sal + pr.total);
+  $('#txtLuz').textContent = 'Saliendo a las ' + PEV.reloj(sal) + ' llegas a las ' + PEV.reloj(sal + pr.total) + ' · el sol se pone a las ' + PEV.reloj(sol.atardece) + (ev.fecha ? '' : ' (hoy)') + ' · ' + (luz >= 0 ? 'margen de luz ' + PEV.dur(luz) : PEV.dur(-luz) + ' de noche');
+  const d = new Date(ahora()); $('#iSali').value = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('#filaSim').hidden = !SIM;
+}
+$('#selEv').onchange = e => { cfg.ev = e.target.value; PEV.escribir(KEYCFG, cfg); pintarIni(); };
+document.querySelectorAll('#segPlan button').forEach(b => b.onclick = () => { cfg.plan = b.dataset.p; PEV.escribir(KEYCFG, cfg); pintarIni(); });
+
+/* ===== sesión ===== */
+let S = null;
+function guardarLocal(){ if (S) PEV.escribir(KEY, S); }
+function empezar(salidaMs){
+  const ev = JSON.parse(JSON.stringify(evAct())), P = ritmo(cfg.plan), pr = prediccion(ev, P);
+  S = {app: 'pico-evento', v: 1, inicio: ahora(), salida: salidaMs, fin: null, ev, planK: cfg.plan, P: {r: P.r, F: P.F, pLlano: P.pLlano || null, def: !!P.def}, pred: pr,
+    fecha: ev.fecha || isoDe(salidaMs), llegadas: {}, saltados: [], log: [], sim: SIM};
+  S.llegadas[pr.pts[0].p] = 0; guardarLocal(); mostrar('pVivo'); pedirWake();
+  const p1 = pr.pts[1]; decir('Salida a las ' + horaHablada(minDia(salidaMs)) + '. Primer punto: ' + p1.p + ', a las ' + horaHablada(minDia(salidaMs) + p1.llega) + '.');
+  pintarVivo();
+}
+$('#bSalgo').onclick = () => { elegirVoz(); empezar(ahora()); };
+$('#bSali').onclick = () => { const m = PEV.hm($('#iSali').value); if (m == null) { toast('Escribe la hora de salida.'); return; }
+  const d = new Date(ahora()); d.setHours(Math.floor(m / 60), m % 60, 0, 0); if (d.getTime() > ahora() + 60000) d.setDate(d.getDate() - 1); elegirVoz(); empezar(d.getTime()); };
+const idxProx = s => s.pred.pts.findIndex((x, i) => i > 0 && s.llegadas[x.p] == null && !s.saltados.includes(x.p));
+function estado(s, t){
+  const lleg = {}; Object.keys(s.llegadas).forEach(k => lleg[k] = s.llegadas[k]);
+  const R = PEV.replan(s.pred, lleg), sal = minDia(s.salida), k = idxProx(s), trans = (t - s.salida) / 60000;
+  // con lo que llevas desde el último punto: si ya pasaste la hora estimada del próximo, el estimado se corre
+  if (k > 0) { const x = R.pts[k]; if (trans > x.est) { const corr = trans - x.est; R.pts.forEach((y, i) => { if (i >= k) { y.est += corr; if (y.estSale != null) y.estSale += corr; } }); R.total += corr; } }
+  const cortes = (s.ev.cortes || []).map(c => { const x = R.pts.find(y => y.p === c.p); if (!x) return null;
+    const salEst = x.real != null ? x.real + (x.sale - x.llega) : (x.estSale != null ? x.estSale : x.est + (x.sale - x.llega));
+    if (c.tipo === 'salirHora') { const lim = PEV.hm(c.v), est = sal + salEst; return Object.assign({}, c, {margen: lim - est, hecho: x.real != null, txt: 'salir antes de las ' + PEV.reloj(lim)}); }
+    return Object.assign({}, c, {margen: c.v - (x.real != null ? x.real : x.est), hecho: x.real != null, txt: 'llegar antes de ' + PEV.dur(c.v)}); }).filter(Boolean);
+  const sol = PEV.solDe(s.fecha), fin = sal + R.total;
+  return {R, sal, k, trans, cortes, sol, fin, luz: sol.atardece - fin}; }
+function llegue(){
+  if (!S || S.fin) return; const k = idxProx(S); if (k < 0) return; const t = ahora(), x = S.pred.pts[k], m = (t - S.salida) / 60000;
+  const ult = S.log[S.log.length - 1]; if (ult && t - ult[0] < 20000) { toast('Ya marcaste hace menos de 20 s.'); return; }
+  S.llegadas[x.p] = m; S.log.push([t, 'llegue', x.p]); guardarLocal();
+  const E = estado(S, t), y = E.R.pts[k], d = m - x.llega, k2 = idxProx(S);
+  let txt = x.p + ' a las ' + horaHablada(E.sal + m) + ': ' + hablarDif(d) + '.';
+  if (k2 > 0) { const z = E.R.pts[k2]; txt += ' Próximo: ' + z.p + ' a las ' + horaHablada(E.sal + z.est) + '.'; }
+  else txt += ' Llegaste a la meta.';
+  const c = E.cortes.find(c => !c.hecho); if (c) txt += ' Corte de ' + c.p + ': ' + (c.margen >= 0 ? 'te sobran ' : 'te faltan ') + durHablada(Math.abs(c.margen)) + '.';
+  decir(txt); pintarVivo(); if (k2 < 0) setTimeout(() => { if (S && !S.fin) $('#panTerminar').hidden = false; }, 300); }
+function saltar(){ if (!S || S.fin) return; const k = idxProx(S); if (k < 0 || k === S.pred.pts.length - 1) { toast('La meta no se puede saltar: toca «Llegué».'); return; }
+  const x = S.pred.pts[k]; S.saltados.push(x.p); S.log.push([ahora(), 'salto', x.p]); guardarLocal(); toast('Saltado: ' + x.p + '. El estimado sigue con el próximo.'); pintarVivo(); }
+function deshacer(){ if (!S || S.fin || !S.log.length) return; const u = S.log.pop();
+  if (u[1] === 'llegue') delete S.llegadas[u[2]]; else S.saltados = S.saltados.filter(p => p !== u[2]);
+  guardarLocal(); toast('Deshecho: ' + u[2] + '.'); pintarVivo(); }
+$('#bLlegue').onclick = llegue; $('#bSaltar').onclick = saltar; $('#bDeshacer').onclick = deshacer;
+document.querySelectorAll('#simBtns [data-sim]').forEach(b => b.onclick = () => { simOff += (+b.dataset.sim) * 60000; pintarVivo(); });
+
+function pintarVivo(){
+  if (!S) return; const t = ahora(), E = estado(S, t), k = E.k, pts = E.R.pts;
+  $('#vEv').textContent = S.ev.n + ' · salida ' + PEV.reloj(E.sal) + ' · ' + (S.planK === 'sost' ? 'ritmo sostenible' : 'ritmo de carrera') + (S.sim ? ' · PRÁCTICA' : '');
+  $('#simBtns').hidden = !S.sim;
+  if (k > 0) { const x = pts[k]; $('#vProx').textContent = x.p; $('#vProxT').textContent = 'estimado ' + PEV.reloj(E.sal + x.est) + ' · en ' + PEV.dur(Math.max(0, x.est - E.trans));
+    $('#bLlegue').firstChild.textContent = 'Llegué a ' + x.p; $('#txtLlegue').textContent = 'plan ' + PEV.reloj(E.sal + x.llega) + ' · llevas ' + PEV.dur(E.trans); $('#bLlegue').disabled = false; }
+  else { $('#vProx').textContent = 'Meta'; $('#vProxT').textContent = 'terminado'; $('#bLlegue').firstChild.textContent = 'Terminado'; $('#txtLlegue').textContent = ''; $('#bLlegue').disabled = true; }
+  // cómo vas: último punto marcado contra el plan
+  const marc = pts.filter((x, i) => i > 0 && x.real != null), u = marc[marc.length - 1];
+  if (u) { const d = u.real - u.llega; $('#vVas').textContent = dif(d); $('#vVas').className = d > 5 ? 'mal' : d < -2 ? 'ok' : ''; $('#vVasT').textContent = 'en ' + u.p + ' · ritmo ×' + E.R.k.toFixed(2).replace('.', ','); }
+  else { $('#vVas').textContent = '—'; $('#vVas').className = ''; $('#vVasT').textContent = 'marca el primer punto'; }
+  $('#vFin').textContent = PEV.reloj(E.fin).replace(' ', '\u00a0'); $('#vFinT').textContent = 'plan ' + PEV.reloj(E.sal + S.pred.total) + ' · total ' + PEV.dur(E.R.total);
+  $('#vLuz').textContent = E.luz >= 0 ? PEV.dur(E.luz) : '−' + PEV.dur(-E.luz); $('#vLuz').className = E.luz < 0 ? 'mal' : E.luz < 60 ? 'esp' : 'ok';
+  $('#vLuzT').textContent = (E.luz >= 0 ? 'de margen' : 'de noche') + ' · sol ' + PEV.reloj(E.sol.atardece);
+  $('#vCortes').innerHTML = E.cortes.map(c => '<div class="' + (c.margen >= 0 ? 'ok' : 'mal') + '">' + (c.margen >= 0 ? '✓' : '✗') + ' ' + escH(c.p) + ': ' + escH(c.txt) + ' · ' + (c.hecho ? 'hecho, ' : '') + (c.margen >= 0 ? 'te sobran ' : 'te faltan ') + PEV.dur(Math.abs(c.margen)) + '</div>').join('');
+  $('#tablaVivo').innerHTML = '<tr><th>Punto</th><th>Plan</th><th>Real</th><th>±</th><th>Estimado</th></tr>' + pts.map((x, i) => {
+    const salt = S.saltados.includes(x.p), cls = i === k ? 'prox' : (x.real != null || salt || i === 0) ? 'hecho' : '';
+    return '<tr class="' + cls + '"><td>' + escH(x.p) + '</td><td>' + PEV.reloj(E.sal + x.llega) + '</td><td>' + (i === 0 ? PEV.reloj(E.sal) : x.real != null ? PEV.reloj(E.sal + x.real) : salt ? 'saltado' : '—') + '</td><td>' +
+      (i > 0 && x.real != null ? dif(x.real - x.llega) : '') + '</td><td>' + (i > 0 && x.real == null && !salt ? PEV.reloj(E.sal + x.est) : '') + '</td></tr>'; }).join('');
+}
+setInterval(() => { if (S && !S.fin && !$('#pVivo').hidden) pintarVivo(); }, 15000);
+
+/* ===== pantalla y batería ===== */
+let wl = null;
+async function pedirWake(){ if (!navigator.wakeLock) { chip('#cPant', 'Pantalla: sin API', 'mal'); return; }
+  try { wl = await navigator.wakeLock.request('screen'); chip('#cPant', 'Pantalla fija', 'ok'); wl.addEventListener('release', () => chip('#cPant', 'Pantalla libre', 'esp')); } catch(e) { chip('#cPant', 'Pantalla: ' + e.name, 'mal'); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { guardarLocal(); return; } if (S && !S.fin) { pedirWake(); pintarVivo(); } });
+if (navigator.getBattery) navigator.getBattery().then(b => { const p = () => chip('#cBat', 'Batería ' + Math.round(b.level*100) + ' %', b.level < 0.2 ? 'mal' : ''); b.addEventListener('levelchange', p); p(); }).catch(() => {});
+let tToque = 0;
+$('#bTenue').onclick = () => { $('#tenue').style.display = 'flex'; };
+$('#tenue').addEventListener('click', () => { const t = Date.now(); if (t - tToque < 450) $('#tenue').style.display = 'none'; tToque = t; });
+
+/* ===== terminar y resumen ===== */
+$('#bTerminar').onclick = () => { $('#panTerminar').hidden = false; };
+$('#bTermNo').onclick = () => { $('#panTerminar').hidden = true; };
+$('#bTermSi').onclick = () => { if (!S) return; S.fin = ahora(); $('#panTerminar').hidden = true; guardarLocal(); registrar(); try { wl && wl.release(); } catch(e) {} mostrarFin(); };
+function resumenTexto(){ const s = S, E = estado(s, s.fin || ahora()), L = [];
+  L.push('Día de evento · ' + s.ev.n + ' · ' + s.fecha + (s.sim ? ' · PRÁCTICA' : '') + ' · salida ' + PEV.reloj(E.sal) + ' · ' + (s.planK === 'sost' ? 'ritmo sostenible' : 'ritmo de carrera') + ' ' + ritmoTxt(s.P.r) + ' min/km-e' + (s.P.def ? ' (supuesto)' : ''));
+  E.R.pts.forEach((x, i) => { if (i === 0) return; const salt = s.saltados.includes(x.p);
+    L.push(x.p + ': plan ' + PEV.reloj(E.sal + x.llega) + ' · ' + (x.real != null ? 'real ' + PEV.reloj(E.sal + x.real) + ' (' + dif(x.real - x.llega) + ')' : salt ? 'saltado' : 'sin marcar')); });
+  const marc = E.R.pts.filter((x, i) => i > 0 && x.real != null), u = marc[marc.length - 1];
+  if (u) L.push('Último punto marcado: ' + u.p + ' a ' + PEV.dur(u.real) + ' de la salida · ritmo real ×' + E.R.k.toFixed(2).replace('.', ',') + ' del plan');
+  E.cortes.forEach(c => L.push('Corte ' + c.p + ' (' + c.txt + '): ' + (c.margen >= 0 ? 'sobraron ' : 'faltaron ') + PEV.dur(Math.abs(c.margen))));
+  return L.join('\n'); }
+function registrar(){ try { const E = estado(S, S.fin), marc = E.R.pts.filter((x, i) => i > 0 && x.real != null), u = marc[marc.length - 1]; if (!u || S.sim) return;
+  PEV.agregar({id: 'ev-' + S.salida, app: 'pev', tipo: 'evento', modalidad: 'evento', nombre: S.ev.n, ini: S.salida, fin: S.fin, min: Math.round(u.real), km: +u.km.toFixed(2),
+    extra: {ev: S.ev.id, puntos: marc.map(x => ({p: x.p, plan: Math.round(x.llega), real: Math.round(x.real)})), k: +E.R.k.toFixed(3)}}); } catch(e) { console.warn('registro: ' + e.message); } }
+function mostrarFin(){ mostrar('pFin'); $('#resumen').textContent = resumenTexto(); }
+function descargar(nombre, b){ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$('#bGuardar').onclick = () => { const d = new Date(S.salida); descargar('pico-evento_' + isoDe(S.salida) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json', new Blob([JSON.stringify(Object.assign({}, S, {resumen: resumenTexto()}))], {type: 'application/json'}));
+  $('#tGuardar').textContent = 'Descargado: pásalo a MEGA › FORJA › PicoEnVivo.'; };
+$('#bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(resumenTexto()); $('#tGuardar').textContent = 'Resumen copiado.'; } catch(e) { $('#tGuardar').textContent = 'Selecciona el texto y cópialo.'; } };
+$('#bNueva').onclick = () => { $('#panNueva').hidden = false; };
+$('#bNuevaNo').onclick = () => { $('#panNueva').hidden = true; };
+$('#bNuevaSi').onclick = () => { try { localStorage.removeItem(KEY); } catch(e) {} S = null; $('#panNueva').hidden = true; arranque(); };
+$('#bReanudar').onclick = () => { S = PEV.leer(KEY, null); if (!S) return; mostrar('pVivo'); pedirWake(); pintarVivo(); };
+function arranque(){ pintarIni(); mostrar('pIni'); const s = PEV.leer(KEY, null);
+  if (s && s.app === 'pico-evento' && !s.fin) { $('#cardReanudar').hidden = false; $('#txtReanudar').textContent = s.ev.n + ' · salida ' + PEV.reloj(minDia(s.salida)) + ' · ' + Object.keys(s.llegadas).length + ' puntos marcados.'; }
+  else if (s && s.app === 'pico-evento' && s.fin) { S = s; mostrarFin(); }
+  else $('#cardReanudar').hidden = true; }
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__ev = {llegue, saltar, deshacer, estado: () => S && estado(S, ahora()), pintarVivo, resumenTexto, get S(){ return S; }};
+window.__sesionActiva = () => !!(S && !S.fin);
+arranque();
+</script>
+</body>
+</html>
